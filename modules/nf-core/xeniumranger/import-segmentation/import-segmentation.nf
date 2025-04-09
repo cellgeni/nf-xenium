@@ -1,8 +1,9 @@
+
 process XENIUMRANGER_IMPORT_SEGMENTATION {
     tag "$meta.id"
     label 'process_high'
 
-    container "nf-core/xeniumranger:3.0.1"
+    container "quay.io/nf-core/xeniumranger:3.1.1"
 
     input:
     tuple val(meta), path(xenium_bundle)
@@ -10,8 +11,9 @@ process XENIUMRANGER_IMPORT_SEGMENTATION {
     path(coordinate_transform)
     path(nuclei)
     path(cells)
-    path(transcript_assignment)
-    path(viz_polygons)
+    val(transcript_assignment)
+    val(viz_polygons)
+    val(units)
 
     output:
     tuple val(meta), path("**/outs/**"), emit: outs
@@ -19,39 +21,57 @@ process XENIUMRANGER_IMPORT_SEGMENTATION {
 
     when:
     task.ext.when == null || task.ext.when
+    cpus = 8
+    memory = 64
 
     script:
     // Exit if running this module with -profile conda / -profile mamba
+    
     if (workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1) {
         error "XENIUMRANGER_IMPORT-SEGMENTATION module does not support Conda. Please use Docker / Singularity / Podman instead."
-    }
+    }[]
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
+    
+   
+    units = units ? "--units=\"${units}\"": "--units='pixels'"
+    
+    
 
-    // image based segmentation options
-    def expansion_distance = expansion_distance ? "--expansion-distance=\"${expansion_distance}\"": "" // expansion distance (default - 5, range - 0 - 100)
-    def coordinate_transform = coordinate_transform ? "--coordinate-transform=\"${coordinate_transform}\"": ""
+    // check for all non-obligatory par-s 
+    if (coordinate_transform == file("./dummy_files/dummyfile.txt")) {
+        coordinate_transform = ""
+    } 
 
-    def nuclei_detection = nuclei ? "--nuclei=\"${nuclei}\"": ""
-    def cells = cells ? "--cells=\"${cells}\"": ""
+    if (nuclei == file("./dummy_files/dummyfile1.txt")) {
+        nuclei = ""
+    } else { nuclei = "--nuclei=\"${nuclei}\"" }
 
-    // transcript based segmentation
-    def transcript_assignment = transcript_assignment ? "--transcript-assignment=\"${transcript_assignment}\"": ""
-    def viz_polygons = viz_polygons ? "--viz-polygons=\"${viz_polygons}\"":""
+    if (cells == file("./dummy_files/dummyfile2.txt")) {
+        cells = ""
+    } else { cells = "--cells=\"${cells}\"" }
 
-    // shared argument
-    def units = coordinate_transform ? "--units=microns": "--units=pixels"
+    if (transcript_assignment == file("./dummy_files/dummyfile3.txt")) {
+        transcript_assignment = ""
+    } else {transcript_assignment = "--transcript-assignment=\"${transcript_assignment}\""}
+
+    if (viz_polygons == file("./dummy_files/dummyfile4.txt")) {
+        viz_polygons = ""
+    } else {viz_polygons = "--viz-polygons=\"${viz_polygons}\""}
+
+
+
+    
 
     """
     xeniumranger import-segmentation \\
         --id="${prefix}" \\
         --xenium-bundle="${xenium_bundle}" \\
-        --localcores=${task.cpus} \\
-        --localmem=${task.memory.toGiga()} \\
+        --localcores=${cpus} \\
+        --localmem=${memory} \\
         ${coordinate_transform} \\
-        ${nuclei_detection} \\
+        ${nuclei} \\
         ${cells} \\
-        ${expansion_distance} \\
         ${transcript_assignment} \\
         ${viz_polygons} \\
         ${units} \\
