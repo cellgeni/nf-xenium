@@ -1,10 +1,9 @@
-nextflow.enable.dsl=2
-
 include { XENIUMRANGER_IMPORT_SEGMENTATION  } from './modules/nf-core/xeniumranger/import-segmentation/import-segmentation.nf'
+include { SEGGER_CREATE_TRAIN_PREDICT  } from './subworkflows/local/segger_create_train_predict'
 
 // Define workflow input params
-params.id = 'test'
-params.xenium_bundle = null
+params.exp_list = null
+
 params.expansion_distance = null
 params.coordinate_transform = null
 params.nuclei = null
@@ -14,25 +13,39 @@ params.viz_polygons = null
 params.units = null
 
 workflow {
-    // Generate metadata
-    meta = [id: params.id]
+    ch_transcripts = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ',')).map { line ->
+        [
+            ["id": line.id],
+            file(line.xenium_exp + "/transcripts.parquet", checkIfExists: true)
+        ]
+    }
 
-	def xenium_bundle = file(params.xenium_bundle)
+    ch_bundles = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ',')).map { line ->
+        [
+            ["id": line.id],
+            file(line.xenium_exp, checkIfExists: true)
+        ]
+    }
+
+    SEGGER_CREATE_TRAIN_PREDICT(ch_bundles, ch_transcripts)
+
+    for_xenium_ranger = ch_bundles.combine(SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries, by:0)
+    for_xenium_ranger.view()
+
+    // Generate metadata
     def coordinate_transform = params.coordinate_transform ? file(params.coordinate_transform) : file("./dummy_files/dummyfile.txt")
     def nuclei = params.nuclei ? file(params.nuclei) : file("./dummy_files/dummyfile1.txt")
-    def cells = params.cells ? file(params.cells) : file("./dummy_files/dummyfile2.txt")
     def transcript_assignment = params.transcript_assignment ? file(params.transcript_assignment) : file("./dummy_files/dummyfile3.txt")
     def viz_polygons = params.viz_polygons ? file(params.viz_polygons) : file("./dummy_files/dummyfile4.txt")
 	def expansion_distance = params.expansion_distance ? file(params.expansion_distance) : 0
-	def units = params.units ? file(params.units) : "pixels"
+	def units = params.units ? file(params.units) : "microns"
 
     // Create the input tuple for the process
     XENIUMRANGER_IMPORT_SEGMENTATION(
-        tuple(meta, xenium_bundle),
+        for_xenium_ranger,
         expansion_distance,
         coordinate_transform,
         nuclei,
-        cells,
         transcript_assignment,
         viz_polygons,
 		units
