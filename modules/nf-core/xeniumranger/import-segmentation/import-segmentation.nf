@@ -6,12 +6,8 @@ process XENIUMRANGER_IMPORT_SEGMENTATION {
     container "quay.io/nf-core/xeniumranger:3.1.1"
 
     input:
-    tuple val(meta), path(xenium_bundle), path(cells)
+    tuple val(meta), path(xenium_bundle), path(cells), path(nuclei), path(coordinate_transform), val(transcript_assignment), val(viz_polygons)
     val(expansion_distance)
-    path(coordinate_transform)
-    path(nuclei)
-    val(transcript_assignment)
-    val(viz_polygons)
     val(units)
 
     output:
