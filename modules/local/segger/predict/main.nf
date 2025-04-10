@@ -1,7 +1,8 @@
 process SEGGER_PREDICT {
     tag "$meta.id"
-    label 'process_gpu'
+    // label 'process_gpu'
     cache true
+    label 'gpu'
 
     container "quay.io/cellgeni/segger:0.1.0"
 

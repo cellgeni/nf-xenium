@@ -29,26 +29,31 @@ workflow {
 
     SEGGER_CREATE_TRAIN_PREDICT(ch_bundles, ch_transcripts)
 
-    for_xenium_ranger = ch_bundles.combine(SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries, by:0)
-    for_xenium_ranger.view()
-
     // Generate metadata
     def coordinate_transform = params.coordinate_transform ? file(params.coordinate_transform) : file("./dummy_files/dummyfile.txt")
     def nuclei = params.nuclei ? file(params.nuclei) : file("./dummy_files/dummyfile1.txt")
     def transcript_assignment = params.transcript_assignment ? file(params.transcript_assignment) : file("./dummy_files/dummyfile3.txt")
     def viz_polygons = params.viz_polygons ? file(params.viz_polygons) : file("./dummy_files/dummyfile4.txt")
-	def expansion_distance = params.expansion_distance ? file(params.expansion_distance) : 0
-	def units = params.units ? file(params.units) : "microns"
+	def expansion_distance = params.expansion_distance ? params.expansion_distance : 0
+
+    for_xenium_ranger = ch_bundles.combine(SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries, by:0).map { bundle, cell_boundaries ->
+        [
+            ["id": bundle[0].id],
+            file(bundle[1], checkIfExists: true),
+            file(cell_boundaries, checkIfExists: true),
+            nuclei,
+            coordinate_transform,
+            transcript_assignment,
+            viz_polygons
+        ]
+    } 
+    for_xenium_ranger.view()
 
     // Create the input tuple for the process
     XENIUMRANGER_IMPORT_SEGMENTATION(
         for_xenium_ranger,
         expansion_distance,
-        coordinate_transform,
-        nuclei,
-        transcript_assignment,
-        viz_polygons,
-		units
+	    "microns"	
     )
 }
 

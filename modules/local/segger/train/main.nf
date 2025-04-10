@@ -1,6 +1,7 @@
 process SEGGER_TRAIN {
     tag "$meta.id"
-    label 'process_high'
+    // label 'process_high'
+    label 'gpu'
 
     container "quay.io/cellgeni/segger:0.1.0"
 
