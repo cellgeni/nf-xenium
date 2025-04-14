@@ -1,4 +1,4 @@
-include { XENIUMRANGER_IMPORT_SEGMENTATION  } from './modules/nf-core/xeniumranger/import-segmentation/import-segmentation.nf'
+include { XENIUMRANGER_IMPORT_SEGMENTATION  } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
 include { SEGGER_CREATE_TRAIN_PREDICT  } from './subworkflows/local/segger_create_train_predict'
 
 // Define workflow input params
@@ -30,16 +30,16 @@ workflow {
     SEGGER_CREATE_TRAIN_PREDICT(ch_bundles, ch_transcripts)
 
     // Generate metadata
-    def coordinate_transform = params.coordinate_transform ? file(params.coordinate_transform) : file("./dummy_files/dummyfile.txt")
-    def nuclei = params.nuclei ? file(params.nuclei) : file("./dummy_files/dummyfile1.txt")
-    def transcript_assignment = params.transcript_assignment ? file(params.transcript_assignment) : file("./dummy_files/dummyfile3.txt")
-    def viz_polygons = params.viz_polygons ? file(params.viz_polygons) : file("./dummy_files/dummyfile4.txt")
+    def coordinate_transform = params.coordinate_transform ? file(params.coordinate_transform, checkIfExists: true) : file("./dummy_files/dummyfile.txt")
+    def nuclei = params.nuclei ? file(params.nuclei, checkIfExists: true) : file("./dummy_files/dummyfile1.txt")
+    def transcript_assignment = params.transcript_assignment ? file(params.transcript_assignment, checkIfExists: true) : file("./dummy_files/dummyfile3.txt")
+    def viz_polygons = params.viz_polygons ? file(params.viz_polygons, checkIfExists: true) : file("./dummy_files/dummyfile4.txt")
 	def expansion_distance = params.expansion_distance ? params.expansion_distance : 0
 
-    for_xenium_ranger = ch_bundles.combine(SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries, by:0).map { bundle, cell_boundaries ->
+    for_xenium_ranger = ch_bundles.combine(SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries, by:0).map { meta, bundle, cell_boundaries ->
         [
-            ["id": bundle[0].id],
-            file(bundle[1], checkIfExists: true),
+            meta,
+            file(bundle, checkIfExists: true),
             file(cell_boundaries, checkIfExists: true),
             nuclei,
             coordinate_transform,
@@ -47,7 +47,6 @@ workflow {
             viz_polygons
         ]
     } 
-    for_xenium_ranger.view()
 
     // Create the input tuple for the process
     XENIUMRANGER_IMPORT_SEGMENTATION(
