@@ -26,7 +26,7 @@ process XENIUMRANGER_IMPORT_SEGMENTATION {
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
    
-    units = units ? "--units=\"${units}\"": "--units='pixels'"
+    units = units ? units: "'pixels'"
 
     // check for all non-obligatory par-s 
     if (coordinate_transform == file("./dummy_files/dummyfile.txt")) {
@@ -55,12 +55,12 @@ process XENIUMRANGER_IMPORT_SEGMENTATION {
         --xenium-bundle="${xenium_bundle}" \\
         --localcores=${task.cpus} \\
         --localmem=${task.memory.toGiga()} \\
+        --units=${units} \\
         ${coordinate_transform} \\
         ${nuclei} \\
         ${cells} \\
         ${transcript_assignment} \\
         ${viz_polygons} \\
-        ${units} \\
         ${args}
 
     cat <<-END_VERSIONS > versions.yml
