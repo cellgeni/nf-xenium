@@ -1,4 +1,3 @@
-
 process XENIUMRANGER_IMPORT_SEGMENTATION {
     tag "$meta.id"
     label 'process_high'
@@ -28,8 +27,12 @@ process XENIUMRANGER_IMPORT_SEGMENTATION {
    
     // image based segmentation options
     def coordinate_transform = file(coordinate_transform).empty() ?"": "--coordinate-transform=\"${coordinate_transform}\""
-    def cells = cells ? "--cells=\"${cells}\"": ""
-    def nuclei = (nuclei && !cells) ? "--nuclei=\"${nuclei}\"": ""
+    def cells = file(cells).name.contains("dummy") ? "": "--cells=\"${cells}\""
+    def nuclei = file(nuclei).name.contains("dummy") ? "": "--nuclei=\"${nuclei}\""
+    //def nuclei = file(nuclei).empty() ?"": "--nuclei=\"${nuclei}\""
+    //def cells = cells ? "--cells=\"${cells}\"": ""
+    //def nuclei = nuclei ? "--nuclei=\"${nuclei}\"": ""
+    //def nuclei = (nuclei && !cells) ? "--nuclei=\"${nuclei}\"": ""
     def expansion_distance = (expansion_distance && nuclei) ? "--expansion-distance=${expansion_distance}" : "" // expansion distance (default - 5, range - 0 - 100)
 
     // transcript based segmentation
