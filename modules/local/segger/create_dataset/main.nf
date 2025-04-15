@@ -32,8 +32,8 @@ process SEGGER_CREATE_DATASET {
     }
 
     """
-    export MPLCONFIGDIR=/tmp/
-    export NUMBA_CACHE_DIR=/tmp/
+    export MPLCONFIGDIR=./mpl_config
+    export NUMBA_CACHE_DIR=./numba_cache
     python3 /workspace/segger_dev/src/segger/cli/create_dataset_fast.py \\
         --base_dir ${base_dir} \\
         --data_dir ${meta.id} \\
