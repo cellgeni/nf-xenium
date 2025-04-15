@@ -26,36 +26,23 @@ process XENIUMRANGER_IMPORT_SEGMENTATION {
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
    
-    units = units ? units: "'pixels'"
+    // image based segmentation options
+    def coordinate_transform = file(coordinate_transform).empty() ?"": "--coordinate-transform=\"${coordinate_transform}\""
+    def cells = cells ? "--cells=\"${cells}\"": ""
+    def nuclei = (nuclei && !cells) ? "--nuclei=\"${nuclei}\"": ""
+    def expansion_distance = (expansion_distance && nuclei) ? "--expansion-distance=${expansion_distance}" : "" // expansion distance (default - 5, range - 0 - 100)
 
-    // check for all non-obligatory par-s 
-    if (coordinate_transform == file("./dummy_files/dummyfile.txt")) {
-        coordinate_transform = ""
-    } 
-
-    if (nuclei == file("./dummy_files/dummyfile1.txt")) {
-        nuclei = ""
-    } else { nuclei = "--nuclei=\"${nuclei}\"" }
-
-    if (cells == file("./dummy_files/dummyfile2.txt")) {
-        cells = ""
-    } else { cells = "--cells=\"${cells}\"" }
-
-    if (transcript_assignment == file("./dummy_files/dummyfile3.txt")) {
-        transcript_assignment = ""
-    } else {transcript_assignment = "--transcript-assignment=\"${transcript_assignment}\""}
-
-    if (viz_polygons == file("./dummy_files/dummyfile4.txt")) {
-        viz_polygons = ""
-    } else {viz_polygons = "--viz-polygons=\"${viz_polygons}\""}
-
+    // transcript based segmentation
+    def transcript_assignment = (transcript_assignment && !nuclei && !cells) ? "--transcript-assignment=\"${transcript_assignment}\"": ""
+    def viz_polygons = (viz_polygons && !nuclei && !cells) ? "--viz-polygons=\"${viz_polygons}\"":""
     """
     xeniumranger import-segmentation \\
         --id="${prefix}" \\
         --xenium-bundle="${xenium_bundle}" \\
         --localcores=${task.cpus} \\
         --localmem=${task.memory.toGiga()} \\
-        --units=${units} \\
+        --units='${units}'\\
+        ${expansion_distance} \\
         ${coordinate_transform} \\
         ${nuclei} \\
         ${cells} \\
