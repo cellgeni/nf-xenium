@@ -8,6 +8,7 @@ process SEGGER_CREATE_DATASET {
 
     input:
     tuple val(meta), path(base_dir)
+    val(format)
 
     output:
     tuple val(meta), path("${meta.id}") , emit: datasetdir
@@ -26,8 +27,8 @@ process SEGGER_CREATE_DATASET {
     def script_path = "${System.getenv('SEGGER_CREATE_DATASET')}"
 
     // check for platform values
-    if ( !(params.format in ['xenium']) ) {
-        error "${params.format} is an invalid platform type. Please specify xenium, cosmx, or merscope"
+    if ( !(format in ['xenium']) ) {
+        error "${format} is an invalid platform type. Please specify xenium, cosmx, or merscope"
     }
 
     """
@@ -36,7 +37,7 @@ process SEGGER_CREATE_DATASET {
     python3 /workspace/segger_dev/src/segger/cli/create_dataset_fast.py \\
         --base_dir ${base_dir} \\
         --data_dir ${meta.id} \\
-        --sample_type ${params.format} \\
+        --sample_type ${format} \\
         --n_workers ${task.cpus} \\
         --tile_width ${task.tile_width} \\
         --tile_height ${task.tile_height} \\
