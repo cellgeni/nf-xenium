@@ -12,6 +12,17 @@ params.transcript_assignment = null
 params.viz_polygons = null
 params.units = null
 
+// Helper function to generate metadata files
+def generateMetadata(params) {
+    return [
+        coordinate_transform: params.coordinate_transform ? file(params.coordinate_transform, checkIfExists: true) : file("./dummy_files/dummyfile.txt"),
+        nuclei: params.nuclei ? file(params.nuclei, checkIfExists: true) : file("./dummy_files/dummyfile1.txt"),
+        cells: params.cells ? file(params.cells, checkIfExists: true) : file("./dummy_files/dummyfile2.txt"),
+        transcript_assignment: params.transcript_assignment ? file(params.transcript_assignment, checkIfExists: true) : file("./dummy_files/dummyfile3.txt"),
+        viz_polygons: params.viz_polygons ? file(params.viz_polygons, checkIfExists: true) : file("./dummy_files/dummyfile4.txt")
+    ]
+}
+
 workflow {
     ch_transcripts = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ',')).map { line ->
         [
@@ -30,49 +41,39 @@ workflow {
     SEGGER_CREATE_TRAIN_PREDICT(ch_bundles, ch_transcripts)
 
     // Generate metadata
-    def coordinate_transform = params.coordinate_transform ? file(params.coordinate_transform, checkIfExists: true) : file("./dummy_files/dummyfile.txt")
-    def nuclei = params.nuclei ? file(params.nuclei, checkIfExists: true) : file("./dummy_files/dummyfile1.txt")
-    def transcript_assignment = params.transcript_assignment ? file(params.transcript_assignment, checkIfExists: true) : file("./dummy_files/dummyfile3.txt")
-    def viz_polygons = params.viz_polygons ? file(params.viz_polygons, checkIfExists: true) : file("./dummy_files/dummyfile4.txt")
-	def expansion_distance = params.expansion_distance ? params.expansion_distance : 0
+    def metadata = generateMetadata(params)
 
-    for_xenium_ranger = ch_bundles.combine(SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries, by:0).map { meta, bundle, cell_boundaries ->
+    for_xenium_ranger = ch_bundles.combine(SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries, by: 0).map { meta, bundle, cell_boundaries ->
         [
             meta,
             file(bundle, checkIfExists: true),
             file(cell_boundaries, checkIfExists: true),
-            nuclei,
-            coordinate_transform,
-            transcript_assignment,
-            viz_polygons
+            metadata.nuclei,
+            metadata.coordinate_transform,
+            metadata.transcript_assignment,
+            metadata.viz_polygons
         ]
-    } 
+    }
 
     // Create the input tuple for the process
     XENIUMRANGER_IMPORT_SEGMENTATION(
         for_xenium_ranger,
-        expansion_distance,
-	    "microns"	
+        channel.of(params.expansion_distance),
+        "microns"
     )
 }
 
 workflow XeniumRanger {
     // Generate metadata
-    meta = [id: params.id]
+    def metadata = generateMetadata(params)
 
-	def xenium_bundle = file(params.xenium_bundle)
-    def coordinate_transform = params.coordinate_transform ? file(params.coordinate_transform) : file("./dummy_files/dummyfile.txt")
-    def nuclei = params.nuclei ? file(params.nuclei) : file("./dummy_files/dummyfile1.txt")
-    def cells = params.cells ? file(params.cells) : file("./dummy_files/dummyfile2.txt")
-    def transcript_assignment = params.transcript_assignment ? file(params.transcript_assignment) : file("./dummy_files/dummyfile3.txt")
-    def viz_polygons = params.viz_polygons ? file(params.viz_polygons) : file("./dummy_files/dummyfile4.txt")
-	def expansion_distance = params.expansion_distance ? file(params.expansion_distance) : 0
-	def units = params.units ? file(params.units) : "pixels"
+    meta = [id: params.id]
+    def xenium_bundle = file(params.xenium_bundle)
 
     // Create the input tuple for the process
     XENIUMRANGER_IMPORT_SEGMENTATION(
-        tuple(meta, xenium_bundle, cells, nuclei, coordinate_transform, transcript_assignment, viz_polygons),
-        expansion_distance,
-		units
+        tuple(meta, xenium_bundle, metadata.cells, metadata.nuclei, metadata.coordinate_transform, metadata.transcript_assignment, metadata.viz_polygons),
+        channel.of(params.expansion_distance),
+        params.units
     )
 }

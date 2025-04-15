@@ -19,7 +19,7 @@ workflow SEGGER_CREATE_TRAIN_PREDICT {
     ch_versions = Channel.empty()
 
     // create dataset
-    SEGGER_CREATE_DATASET ( ch_basedir )
+    SEGGER_CREATE_DATASET ( ch_basedir, params.format )
     ch_versions = ch_versions.mix ( SEGGER_CREATE_DATASET.out.versions )
 
     // train a model with the dataset created
