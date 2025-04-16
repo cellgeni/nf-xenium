@@ -7,6 +7,24 @@ include { SEGGER_TRAIN          } from '../../modules/local/segger/train/main'
 include { SEGGER_PREDICT        } from '../../modules/local/segger/predict/main'
 include { SEGGER_TO_GEOJSON        } from '../../modules/local/segger/togeojson/main'
 
+process stageFromImaging {
+
+    queue "imaging"
+    memory {2.GB * task.attempt}
+
+    input:
+    tuple val(meta), file(onNFS)
+
+    output:
+    tuple val(meta), file("./here/$onNFS")
+
+    script:
+    """
+    mkdir -p ./here
+    cp -L $onNFS ./here/$onNFS
+    """
+}
+
 workflow SEGGER_CREATE_TRAIN_PREDICT {
 
     take:
@@ -30,7 +48,9 @@ workflow SEGGER_CREATE_TRAIN_PREDICT {
     ch_just_trained_models = SEGGER_TRAIN.out.trained_models.map {
                 meta, models -> return [ models ]
     }
-    ch_just_transcripts_parquet = ch_transcripts_parquet.map {
+    stageFromImaging(ch_transcripts_parquet)
+    
+    ch_just_transcripts_parquet = stageFromImaging.out.map {
                 meta, transcripts -> return [ transcripts ]
     }
     SEGGER_PREDICT ( SEGGER_CREATE_DATASET.out.datasetdir, ch_just_trained_models, ch_just_transcripts_parquet )
