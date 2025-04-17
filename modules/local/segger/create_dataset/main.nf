@@ -11,7 +11,7 @@ process SEGGER_CREATE_DATASET {
     val(format)
 
     output:
-    tuple val(meta), path("${meta.id}") , emit: datasetdir
+    tuple val(meta), path("${dataset_out}") , emit: datasetdir
     path("versions.yml")                , emit: versions
 
     when:
@@ -25,6 +25,7 @@ process SEGGER_CREATE_DATASET {
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
     def script_path = "${System.getenv('SEGGER_CREATE_DATASET')}"
+    dataset_out = "${meta.id}_dataset"
 
     // check for platform values
     if ( !(format in ['xenium']) ) {
@@ -32,11 +33,11 @@ process SEGGER_CREATE_DATASET {
     }
 
     """
-    export MPLCONFIGDIR=/tmp/
-    export NUMBA_CACHE_DIR=/tmp/
+    export MPLCONFIGDIR=./mpl_config
+    export NUMBA_CACHE_DIR=./numba_cache
     python3 /workspace/segger_dev/src/segger/cli/create_dataset_fast.py \\
         --base_dir ${base_dir} \\
-        --data_dir ${meta.id} \\
+        --data_dir ${dataset_out} \\
         --sample_type ${format} \\
         --n_workers ${task.cpus} \\
         --tile_width ${task.tile_width} \\
@@ -50,8 +51,9 @@ process SEGGER_CREATE_DATASET {
     """
 
     stub:
+    dataset_out = "${meta.id}_dataset"
     """
-    mkdir -p segger_dataset/
+    mkdir -p ${dataset_out}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
