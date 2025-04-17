@@ -4,7 +4,7 @@ include { SEGGER_CREATE_TRAIN_PREDICT  } from './subworkflows/local/segger_creat
 // Define workflow input params
 params.exp_list = null
 
-params.expansion_distance = null
+params.expansion_distance = 0
 params.coordinate_transform = null
 params.nuclei = null
 params.cells = null
@@ -58,7 +58,7 @@ workflow {
     // Create the input tuple for the process
     XENIUMRANGER_IMPORT_SEGMENTATION(
         for_xenium_ranger,
-        channel.of(params.expansion_distance),
+        params.expansion_distance,
         "microns"
     )
 }
@@ -78,3 +78,44 @@ workflow XeniumRanger {
     )
 }
 
+workflow XeniumRanger_batch{
+    // Generate metadata
+    def metadata = generateMetadata(params)
+
+    ch_bundles = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ',')).map { line ->
+        [
+            ["id": line.id],
+            file(line.xenium_exp, checkIfExists: true)
+        ]
+    }
+
+
+    ch_cells = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ',')).map { line ->
+        [
+            ["id": line.id],
+            file(line.cells, checkIfExists: true)
+        ]
+    }
+    
+    //meta = [id: params.id]
+    //def xenium_bundle = file(params.xenium_bundle)
+
+    for_xenium_ranger = ch_bundles.combine(ch_cells, by: 0).map { meta, bundle, cells ->
+        [
+            meta,
+            file(bundle, checkIfExists: true),
+            file(cells, checkIfExists: true),
+            metadata.nuclei,
+            metadata.coordinate_transform,
+            metadata.transcript_assignment,
+            metadata.viz_polygons
+        ]
+    }
+
+    // Create the input tuple for the process
+    XENIUMRANGER_IMPORT_SEGMENTATION(
+        for_xenium_ranger,
+        params.expansion_distance,
+        params.units
+    )
+}
