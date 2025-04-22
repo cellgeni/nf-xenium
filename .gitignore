@@ -1,3 +1,8 @@
 .nextflow*
-.nextflow.log*
 work/
+segger_*
+*output
+output*
+*un~
+*swp
+log/
