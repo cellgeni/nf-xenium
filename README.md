@@ -12,12 +12,6 @@ bsub -env "all,MANIFEST=./<your-manifest>.csv,WORKDIR=./work" < lsf_full_pipelin
 ```
 3. Check the logs in the `logs` folder.
 
-## developer notes
-Now it is possible to run the workflow - example can be found in run_nextflow.sh. Pleae note that there are only one mandatory input parameter: **xenium_bundle**, rest is optional, but you need to put something else for sure (at least one mask image for example). TODO list:
-
- - [x] Make it work with singularity profile
- - [x] Make it work on our farm
- - [x] Add possibility to specify cpus and ram as input parameters for workflow 
  
 # Using nf-core modules
 
