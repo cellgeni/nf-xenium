@@ -1,10 +1,10 @@
 process SEGGER_PREDICT {
     tag "$meta.id"
-    // label 'process_gpu'
     cache true
     label 'gpu'
 
-    container "quay.io/cellgeni/segger:0.1.0"
+    time 48.h  // in order to use gpu-basement queue
+    container "danielunyi42/segger_dev:cuda121"
 
     input:
     tuple val(meta), path(segger_dataset)
@@ -15,7 +15,7 @@ process SEGGER_PREDICT {
     output:
     tuple val(meta), path("${meta.id}_benchmarks_dir")                                  , emit: benchmarks
     tuple val(meta), path("${meta.id}_benchmarks_dir/*/segger_transcripts.parquet")     , emit: transcripts
-    tuple val(meta), path("${meta.id}_benchmarks_dir/*/segger_cell_boundaries.parquet")     , emit: cell_boundaries
+    tuple val(meta), path("${meta.id}_benchmarks_dir/*/segger_cell_boundaries.parquet")     , emit: cell_boundaries, optional: true
     path("versions.yml")                                                                , emit: versions
 
     when:
@@ -31,9 +31,9 @@ process SEGGER_PREDICT {
     def script_path = "${System.getenv('SEGGER_PREDICT')}"
 
     """
-    export MPLCONFIGDIR=/tmp/
-    export NUMBA_CACHE_DIR=/tmp/
-    export CUPY_CACHE_DIR=/tmp/
+    export MPLCONFIGDIR=./
+    export NUMBA_CACHE_DIR=./
+    export CUPY_CACHE_DIR=./
     python3 /workspace/segger_dev/src/segger/cli/predict_fast.py \\
         --models_dir ${models_dir} \\
         --segger_data_dir ${segger_dataset} \\

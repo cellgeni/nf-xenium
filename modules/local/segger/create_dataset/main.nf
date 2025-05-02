@@ -2,9 +2,7 @@ process SEGGER_CREATE_DATASET {
     tag "$meta.id"
     label 'process_high'
 
-    // TODO update segger container
-    // TODO segger container is massive needs a reduction at some point, at least we need a warning for now
-    container "quay.io/cellgeni/segger:0.1.0"
+    container "danielunyi42/segger_dev:cuda121"
 
     input:
     tuple val(meta), path(base_dir)

@@ -3,7 +3,8 @@ process SEGGER_TRAIN {
     // label 'process_high'
     label 'gpu'
 
-    container "quay.io/cellgeni/segger:0.1.0"
+    time 48.h  // in order to use gpu-basement queue
+    container "danielunyi42/segger_dev:cuda121"
 
     input:
     tuple val(meta), path(dataset_dir)
