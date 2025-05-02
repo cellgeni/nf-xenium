@@ -5,7 +5,7 @@ process SEGGER_TO_GEOJSON {
     container "quay.io/cellgeni/segger:0.1.0"
 
     input:
-    tuple val(meta), path(cell_boundaries)
+    tuple val(meta), path(transcripts)
 
 
     output:
@@ -22,7 +22,7 @@ process SEGGER_TO_GEOJSON {
 
     """
     to_geojson.py run \\
-        --cell_boundaries ${cell_boundaries} \\
+        --transcritps_file ${transcripts} \\
         --output_file ${out_geojson} \\
         ${args}
 

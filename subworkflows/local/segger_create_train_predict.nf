@@ -57,7 +57,7 @@ workflow SEGGER_CREATE_TRAIN_PREDICT {
     ch_versions = ch_versions.mix ( SEGGER_PREDICT.out.versions )
 
     // convert parquet to csv
-    SEGGER_TO_GEOJSON(SEGGER_PREDICT.out.cell_boundaries)
+    SEGGER_TO_GEOJSON(SEGGER_PREDICT.out.transcripts)
     ch_versions = ch_versions.mix( SEGGER_TO_GEOJSON.out.versions )
 
     emit:
