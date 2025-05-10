@@ -13,8 +13,7 @@ import fire
 def main(transcritps_file, output_file):
     df = pd.read_parquet(transcritps_file)
     poly = generate_boundaries(df, x="x_location", y="y_location", cell_id="segger_cell_id")
-    poly['geometry_decoded'] = poly['geometry'].apply(lambda x: wkb.loads(x) if isinstance(x, bytes) else None)
-    valid_simple_polys = [f'{{ "type": "Feature", "geometry": {to_geojson(p)} }}' for p in poly['geometry_decoded'].values if p ]
+    valid_simple_polys = [f'{{ "type": "Feature", "geometry": {to_geojson(p)} }}' for p in poly['geometry'].values if p and p.is_valid ]
     geojson_output = f"""{{
         "type": "FeatureCollection",
         "features": [{",".join(valid_simple_polys)}]
