@@ -26,9 +26,9 @@ process XENIUMRANGER_IMPORT_SEGMENTATION {
     def prefix = task.ext.prefix ?: "${meta.id}"
    
     // image based segmentation options
-    def coordinate_transform = file(coordinate_transform).empty() ?"": "--coordinate-transform=\"${coordinate_transform}\""
-    def cells = file(cells).name.contains("dummy") ? "": "--cells=\"${cells}\""
-    def nuclei = file(nuclei).name.contains("dummy") ? "": "--nuclei=\"${nuclei}\""
+    def coordinate_transform = coordinate_transform.size() == 0 ?"": "--coordinate-transform=\"${coordinate_transform}\""
+    def cells = cells.size() == 0 ? "": "--cells=\"${cells}\""
+    def nuclei = nuclei.size() == 0 ? "": "--nuclei=\"${nuclei}\""
     //def nuclei = file(nuclei).empty() ?"": "--nuclei=\"${nuclei}\""
     //def cells = cells ? "--cells=\"${cells}\"": ""
     //def nuclei = nuclei ? "--nuclei=\"${nuclei}\"": ""
