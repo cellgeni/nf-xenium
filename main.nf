@@ -18,8 +18,7 @@ workflow {
     ch_transcripts = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ',')).map { line ->
         [
             ["id": line.id],
-            file(line.xenium_exp + "/transcripts.parquet", checkIfExists: true),
-            file(line.scrnaseq_file)
+            file(line.xenium_exp + "/transcripts.parquet", checkIfExists: true)
         ]
     }
 
