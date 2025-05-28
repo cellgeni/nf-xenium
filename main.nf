@@ -12,13 +12,14 @@ params.transcript_assignment = []
 params.viz_polygons = []
 params.units = null
 params.scrnaseq_ref = []
+params.default_transcript_file_name = "transcripts.parquet"
 
 
 workflow {
     ch_transcripts = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ',')).map { line ->
         [
             ["id": line.id],
-            file(line.xenium_exp + "/transcripts.parquet", checkIfExists: true)
+            file(line.xenium_exp + params.default_transcript_file_name, checkIfExists: true)
         ]
     }
 
