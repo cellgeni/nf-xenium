@@ -11,20 +11,23 @@ params.cells =  []
 params.transcript_assignment = []
 params.viz_polygons = []
 params.units = null
+params.scrnaseq_ref = []
 
 
 workflow {
     ch_transcripts = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ',')).map { line ->
         [
             ["id": line.id],
-            file(line.xenium_exp + "/transcripts.parquet", checkIfExists: true)
+            file(line.xenium_exp + "/transcripts.parquet", checkIfExists: true),
+            file(line.scrnaseq_file)
         ]
     }
 
     ch_bundles = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ',')).map { line ->
         [
             ["id": line.id],
-            file(line.xenium_exp, checkIfExists: true)
+            file(line.xenium_exp, checkIfExists: true),
+            file(line.scrnaseq_file)
         ]
     }
 

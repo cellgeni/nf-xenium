@@ -5,7 +5,7 @@ process SEGGER_CREATE_DATASET {
     container "danielunyi42/segger_dev:cuda121"
 
     input:
-    tuple val(meta), path(base_dir)
+    tuple val(meta), path(base_dir), path(scrnaseq_ref)
     val(format)
 
     output:
@@ -24,6 +24,7 @@ process SEGGER_CREATE_DATASET {
     def prefix = task.ext.prefix ?: "${meta.id}"
     def script_path = "${System.getenv('SEGGER_CREATE_DATASET')}"
     dataset_out = "${meta.id}_dataset"
+    def scrnaseq_ref = scrnaseq_ref ?"--scrnaseq_file ${scrnaseq_ref}": ""
 
     // check for platform values
     if ( !(format in ['xenium']) ) {
@@ -40,6 +41,7 @@ process SEGGER_CREATE_DATASET {
         --n_workers ${task.cpus} \\
         --tile_width ${task.tile_width} \\
         --tile_height ${task.tile_height} \\
+        ${scrnaseq_ref} \\
         ${args}
 
     cat <<-END_VERSIONS > versions.yml
