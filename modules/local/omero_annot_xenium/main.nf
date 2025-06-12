@@ -4,15 +4,12 @@ params.imageIds = [50401, 50421]
 params.download = "False"
 params.local_crop = "False"
 
-DEBUG=true
-
-
-
 process GET_OMERO_ANNOTATIONS {
-    tag "$sample_name"
+    tag "${sample_name}"
     label 'process_high'
 
-    // container './singularity/omero_annot.sif'
+    secret 'OMERO_USER'
+    secret 'OMERO_PASS'
 
     input:
     val sample_name
@@ -45,13 +42,13 @@ process GET_OMERO_ANNOTATIONS {
     def flipY_opt = flipY ? "--flipY ${flipY}" : ""
     def rot_angle_opt = rot_angle ? "--rot_angle ${rot_angle}" : ""
     """
-    echo $OMERO_USER
+    echo \${OMERO_USER}
     mkdir -p "${out_folder}"
     python3 /usr/local/bin/pull_annot_omero.py \\
         --sample_name "${sample_name}" \\
         --omero_image_id ${omero_image_id} \\
-        --omero_username "$OMERO_USER" \\
-        --omero_password "$OMERO_PASS" \\
+        --omero_username "\${OMERO_USER}" \\
+        --omero_password "\${OMERO_PASS}" \\
         --out_folder "${out_folder}" \\
         ${xbp} \\
         ${save_images_opt} \\
@@ -114,7 +111,7 @@ workflow GET_OMERO_WORKFLOW {
         pixelsize,
         flipX,
         flipY,
-        rot_angle
+        rot_angle,
     )
 }
 
