@@ -1,5 +1,5 @@
 process SEGGER_TO_GEOJSON {
-    tag "$meta.id"
+    tag "${meta.id}"
     label 'process_medium'
 
     container "quay.io/cellgeni/segger:0.1.0"
@@ -7,10 +7,9 @@ process SEGGER_TO_GEOJSON {
     input:
     tuple val(meta), path(transcripts)
 
-
     output:
-    tuple val(meta), path("${out_geojson}")                                  , emit: geojson
-    path("versions.yml")                                                     , emit: versions
+    tuple val(meta), path("${out_geojson}"), emit: geojson
+    path ("versions.yml"), emit: versions
 
     when:
     task.ext.when == null || task.ext.when

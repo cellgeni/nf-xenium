@@ -1,24 +1,25 @@
 process SEGGER_TRAIN {
-    tag "$meta.id"
+    tag "${meta.id}"
     // label 'process_high'
     label 'gpu'
 
-    time 48.h  // in order to use gpu-basement queue
+    time 48.h
+    // in order to use gpu-basement queue
     container "danielunyi42/segger_dev:cuda121"
 
     input:
     tuple val(meta), path(dataset_dir)
 
     output:
-    tuple val(meta), path("${meta.id}_trained_models")   , emit: trained_models
-    path("versions.yml")                                 , emit: versions
+    tuple val(meta), path("${meta.id}_trained_models"), emit: trained_models
+    path ("versions.yml"), emit: versions
 
     when:
     task.ext.when == null || task.ext.when
 
     script:
     if (workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1) {
-        error "SEGGER_TRAIN module does not support Conda. Please use Docker / Singularity / Podman instead."
+        error("SEGGER_TRAIN module does not support Conda. Please use Docker / Singularity / Podman instead.")
     }
 
     def args = task.ext.args ?: ''

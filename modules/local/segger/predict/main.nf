@@ -1,29 +1,29 @@
 process SEGGER_PREDICT {
-    tag "$meta.id"
+    tag "${meta.id}"
     cache true
     label 'gpu'
 
-    time 48.h  // in order to use gpu-basement queue
+    time 48.h
+    // in order to use gpu-basement queue
     container "danielunyi42/segger_dev:cuda121"
 
     input:
     tuple val(meta), path(segger_dataset)
-    path(models_dir)
-    path(transcripts)
-
+    path models_dir
+    path transcripts
 
     output:
-    tuple val(meta), path("${meta.id}_benchmarks_dir")                                  , emit: benchmarks
-    tuple val(meta), path("${meta.id}_benchmarks_dir/*/segger_transcripts.parquet")     , emit: transcripts
-    tuple val(meta), path("${meta.id}_benchmarks_dir/*/segger_cell_boundaries.parquet")     , emit: cell_boundaries, optional: true
-    path("versions.yml")                                                                , emit: versions
+    tuple val(meta), path("${meta.id}_benchmarks_dir"), emit: benchmarks
+    tuple val(meta), path("${meta.id}_benchmarks_dir/*/segger_transcripts.parquet"), emit: transcripts
+    tuple val(meta), path("${meta.id}_benchmarks_dir/*/segger_cell_boundaries.parquet"), emit: cell_boundaries, optional: true
+    path ("versions.yml"), emit: versions
 
     when:
     task.ext.when == null || task.ext.when
 
     script:
     if (workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1) {
-        error "SEGGER_PREDICT module does not support Conda. Please use Docker / Singularity / Podman instead."
+        error("SEGGER_PREDICT module does not support Conda. Please use Docker / Singularity / Podman instead.")
     }
 
     def args = task.ext.args ?: ''
