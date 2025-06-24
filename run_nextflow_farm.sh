@@ -5,5 +5,4 @@ nextflow run main.nf \
     --units pixels \
     -profile lsf,singularity \
     -entry XeniumRanger \
-    -c nextflow_nfs.config \
     -resume
