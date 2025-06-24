@@ -1,5 +1,5 @@
-include { XENIUMRANGER_IMPORT_SEGMENTATION  } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
-include { SEGGER_CREATE_TRAIN_PREDICT  } from './subworkflows/local/segger_create_train_predict'
+include { XENIUMRANGER_IMPORT_SEGMENTATION } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
+include { SEGGER_CREATE_TRAIN_PREDICT } from './subworkflows/local/segger_create_train_predict'
 
 // Define workflow input params
 params.exp_list = null
@@ -7,7 +7,7 @@ params.exp_list = null
 params.expansion_distance = 0
 params.coordinate_transform = []
 params.nuclei = []
-params.cells =  []
+params.cells = []
 params.transcript_assignment = []
 params.viz_polygons = []
 params.units = null
@@ -16,40 +16,46 @@ params.default_transcript_file_name = "transcripts.parquet"
 
 
 workflow {
-    ch_transcripts = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ',')).map { line ->
-        [
-            ["id": line.id],
-            file(line.xenium_exp + params.default_transcript_file_name, checkIfExists: true)
-        ]
-    }
+    ch_transcripts = channel
+        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ','))
+        .map { line ->
+            [
+                ["id": line.id],
+                file(line.xenium_exp + params.default_transcript_file_name, checkIfExists: true),
+            ]
+        }
 
-    ch_bundles = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ',')).map { line ->
-        [
-            ["id": line.id],
-            file(line.xenium_exp, checkIfExists: true),
-            file(line.scrnaseq_file)
-        ]
-    }
+    ch_bundles = channel
+        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ','))
+        .map { line ->
+            [
+                ["id": line.id],
+                file(line.xenium_exp, checkIfExists: true),
+                file(line.scrnaseq_file),
+            ]
+        }
 
     SEGGER_CREATE_TRAIN_PREDICT(ch_bundles, ch_transcripts)
 
-    for_xenium_ranger = ch_bundles.combine(SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries, by: 0).map { meta, bundle, cell_boundaries ->
-        [
-            meta,
-            file(bundle, checkIfExists: true),
-            file(cell_boundaries, checkIfExists: true),
-            params.nuclei,
-            params.coordinate_transform,
-            params.transcript_assignment,
-            params.viz_polygons
-        ]
-    }
+    for_xenium_ranger = ch_bundles
+        .combine(SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries, by: 0)
+        .map { meta, bundle, cell_boundaries ->
+            [
+                meta,
+                file(bundle, checkIfExists: true),
+                file(cell_boundaries, checkIfExists: true),
+                params.nuclei,
+                params.coordinate_transform,
+                params.transcript_assignment,
+                params.viz_polygons,
+            ]
+        }
 
     // Create the input tuple for the process
     XENIUMRANGER_IMPORT_SEGMENTATION(
         for_xenium_ranger,
         params.expansion_distance,
-        "microns"
+        "microns",
     )
 }
 
@@ -62,44 +68,50 @@ workflow XeniumRanger {
     XENIUMRANGER_IMPORT_SEGMENTATION(
         tuple(meta, xenium_bundle, params.cells, params.nuclei, params.coordinate_transform, params.transcript_assignment, params.viz_polygons),
         channel.of(params.expansion_distance),
-        params.units
+        params.units,
     )
 }
 
-workflow XeniumRanger_batch{
+workflow XeniumRanger_batch {
 
-    ch_bundles = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ',')).map { line ->
-        [
-            ["id": line.id],
-            file(line.xenium_exp, checkIfExists: true)
-        ]
-    }
+    ch_bundles = channel
+        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ','))
+        .map { line ->
+            [
+                ["id": line.id],
+                file(line.xenium_exp, checkIfExists: true),
+            ]
+        }
 
 
-    ch_cells = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ',')).map { line ->
-        [
-            ["id": line.id],
-            file(line.cells, checkIfExists: true)
-        ]
-    }
-    
+    ch_cells = channel
+        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ','))
+        .map { line ->
+            [
+                ["id": line.id],
+                file(line.cells, checkIfExists: true),
+            ]
+        }
 
-    for_xenium_ranger = ch_bundles.combine(ch_cells, by: 0).map { meta, bundle, cells ->
-        [
-            meta,
-            file(bundle, checkIfExists: true),
-            file(cells, checkIfExists: true),
-            params.nuclei,
-            params.coordinate_transform,
-            params.transcript_assignment,
-            params.viz_polygons
-        ]
-    }
+
+    for_xenium_ranger = ch_bundles
+        .combine(ch_cells, by: 0)
+        .map { meta, bundle, cells ->
+            [
+                meta,
+                file(bundle, checkIfExists: true),
+                file(cells, checkIfExists: true),
+                params.nuclei,
+                params.coordinate_transform,
+                params.transcript_assignment,
+                params.viz_polygons,
+            ]
+        }
 
     // Create the input tuple for the process
     XENIUMRANGER_IMPORT_SEGMENTATION(
         for_xenium_ranger,
         params.expansion_distance,
-        params.units
+        params.units,
     )
 }
