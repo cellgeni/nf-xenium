@@ -11,13 +11,13 @@ params.cells = []
 params.transcript_assignment = []
 params.viz_polygons = []
 params.units = null
-params.scrnaseq_ref = []
 params.default_transcript_file_name = "transcripts.parquet"
+params.manifest_sep = ","
 
 
 workflow {
     ch_transcripts = channel
-        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ','))
+        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
             [
                 ["id": line.id],
@@ -26,12 +26,12 @@ workflow {
         }
 
     ch_bundles = channel
-        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ','))
+        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
             [
                 ["id": line.id],
                 file(line.xenium_exp, checkIfExists: true),
-                file(line.scrnaseq_file),
+                line.scrnaseq_file ? file(line.scrnaseq_file, checkIfExists: true) : [],
             ]
         }
 
@@ -75,7 +75,7 @@ workflow XeniumRanger {
 workflow XeniumRanger_batch {
 
     ch_bundles = channel
-        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ','))
+        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
             [
                 ["id": line.id],
@@ -85,7 +85,7 @@ workflow XeniumRanger_batch {
 
 
     ch_cells = channel
-        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: ','))
+        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
             [
                 ["id": line.id],
