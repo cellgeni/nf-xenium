@@ -23,10 +23,6 @@ process SEGGER_TRAIN {
     }
 
     def args = task.ext.args ?: ''
-    def prefix = task.ext.prefix ?: "${meta.id}"
-    def script_path = "${System.getenv('SEGGER_TRAIN_MODEL')}"
-
-
     """
     export NUMBA_CACHE_DIR=/tmp/
     python3 /workspace/segger_dev/src/segger/cli/train_model.py \\
@@ -47,8 +43,6 @@ process SEGGER_TRAIN {
     """
 
     stub:
-    def args = task.ext.args ?: ''
-    def prefix = task.ext.prefix ?: "${meta.id}"
     """
     mkdir -p models_dir/
     cat <<-END_VERSIONS > versions.yml

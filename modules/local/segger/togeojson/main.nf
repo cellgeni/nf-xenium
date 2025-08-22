@@ -16,7 +16,6 @@ process SEGGER_TO_GEOJSON {
 
     script:
     def args = task.ext.args ?: ''
-    def prefix = task.ext.prefix ?: "${meta.id}"
     out_geojson = "${meta.id}.geojson"
 
     """
@@ -32,8 +31,6 @@ process SEGGER_TO_GEOJSON {
     """
 
     stub:
-    def args = task.ext.args ?: ''
-    def prefix = task.ext.prefix ?: "${meta.id}"
     out_geojson = "${meta.id}.geojson"
     """
     touch ${out_geojson}

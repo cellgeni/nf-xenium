@@ -21,8 +21,6 @@ process SEGGER_CREATE_DATASET {
     }
 
     def args = task.ext.args ?: ''
-    def prefix = task.ext.prefix ?: "${meta.id}"
-    def script_path = "${System.getenv('SEGGER_CREATE_DATASET')}"
     dataset_out = "${meta.id}_dataset"
     def scrnaseq_ref_str = scrnaseq_ref ? "--scrnaseq_file ${scrnaseq_ref}" : ""
 
