@@ -1,20 +1,44 @@
 {
-    "name": "",
-    "homePage": "",
-    "repos": {
-        "https://github.com/nf-core/modules.git": {
-            "modules": {
-                "nf-core": {
-                    "xeniumranger/import-segmentation": {
-                        "branch": "master",
-                        "git_sha": "05954dab2ff481bcb999f24455da29a5828af08d",
-                        "installed_by": [
-                            "modules"
-                        ],
-                        "patch": "modules/nf-core/xeniumranger/import-segmentation/xeniumranger-import-segmentation.diff"
-                    }
-                }
-            }
+  "name": "",
+  "homePage": "",
+  "repos": {
+    "https://github.com/cellgeni/nf-modules.git": {
+      "modules": {
+        "sanger-cellgeni": {
+          "spatial/nichecompassanalysis": {
+            "branch": "main",
+            "git_sha": "c09e8e8f7da9e56b29759ac193cc3f74f2f0cf74",
+            "installed_by": ["nichecompass"]
+          },
+          "spatial/nichecompasstraining": {
+            "branch": "main",
+            "git_sha": "81491bf6fcd2c90c7217b5969f0a9b2f41b87fe6",
+            "installed_by": ["nichecompass"],
+            "patch": "modules/sanger-cellgeni/spatial/nichecompasstraining/spatial-nichecompasstraining.diff"
+          }
         }
+      },
+      "subworkflows": {
+        "sanger-cellgeni": {
+          "nichecompass": {
+            "branch": "main",
+            "git_sha": "77546b65c2d3cd96526b45466566e5e79f880b4b",
+            "installed_by": ["subworkflows"]
+          }
+        }
+      }
+    },
+    "https://github.com/nf-core/modules.git": {
+      "modules": {
+        "nf-core": {
+          "xeniumranger/import-segmentation": {
+            "branch": "master",
+            "git_sha": "05954dab2ff481bcb999f24455da29a5828af08d",
+            "installed_by": ["modules"],
+            "patch": "modules/nf-core/xeniumranger/import-segmentation/xeniumranger-import-segmentation.diff"
+          }
+        }
+      }
     }
+  }
 }

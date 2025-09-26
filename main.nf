@@ -1,5 +1,6 @@
 include { XENIUMRANGER_IMPORT_SEGMENTATION } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
 include { SEGGER_CREATE_TRAIN_PREDICT } from './subworkflows/local/segger_create_train_predict'
+include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
 
 // Define workflow input params
 params.exp_list = null
@@ -114,4 +115,19 @@ workflow XeniumRanger_batch {
         params.expansion_distance,
         params.units,
     )
+}
+
+
+workflow RUN_NICHECOMPASS_WITH_H5ADS {
+    file_list = channel
+        .from(
+            file(params.nichecompass_h5ads, checkIfExists: true).splitCsv(header: true)
+        )
+        .map { line ->
+            [
+                ["id": line.id],
+                line.anndatas.endsWith('zarr') ? files(line.anndatas, type: "dir", checkIfExists: true) : files(line.anndatas, checkIfExists: true),
+            ]
+        }
+    NICHECOMPASS(file_list)
 }
