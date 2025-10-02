@@ -40,7 +40,7 @@ workflow {
 
     for_xenium_ranger = ch_bundles
         .combine(SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries, by: 0)
-        .map { meta, bundle, cell_boundaries ->
+        .map { meta, bundle, sc_reference, cell_boundaries ->
             [
                 meta,
                 file(bundle, checkIfExists: true),
