@@ -5,6 +5,36 @@
     "https://github.com/cellgeni/nf-modules.git": {
       "modules": {
         "sanger-cellgeni": {
+          "imaging/cellpose": {
+            "branch": "main",
+            "git_sha": "16d631eb9cd8180d6381c609374fbf3f52f4dfda",
+            "installed_by": ["tiled_segmentation"]
+          },
+          "imaging/deepcell": {
+            "branch": "main",
+            "git_sha": "16d631eb9cd8180d6381c609374fbf3f52f4dfda",
+            "installed_by": ["tiled_segmentation"]
+          },
+          "imaging/generatetiles": {
+            "branch": "main",
+            "git_sha": "16d631eb9cd8180d6381c609374fbf3f52f4dfda",
+            "installed_by": ["tiled_segmentation"]
+          },
+          "imaging/instanseg": {
+            "branch": "main",
+            "git_sha": "16d631eb9cd8180d6381c609374fbf3f52f4dfda",
+            "installed_by": ["tiled_segmentation"]
+          },
+          "imaging/mergeoutlines": {
+            "branch": "main",
+            "git_sha": "16d631eb9cd8180d6381c609374fbf3f52f4dfda",
+            "installed_by": ["tiled_segmentation"]
+          },
+          "imaging/stardist": {
+            "branch": "main",
+            "git_sha": "16d631eb9cd8180d6381c609374fbf3f52f4dfda",
+            "installed_by": ["tiled_segmentation"]
+          },
           "spatial/nichecompassanalysis": {
             "branch": "main",
             "git_sha": "c09e8e8f7da9e56b29759ac193cc3f74f2f0cf74",
@@ -23,6 +53,11 @@
           "nichecompass": {
             "branch": "main",
             "git_sha": "77546b65c2d3cd96526b45466566e5e79f880b4b",
+            "installed_by": ["subworkflows"]
+          },
+          "tiled_segmentation": {
+            "branch": "main",
+            "git_sha": "16d631eb9cd8180d6381c609374fbf3f52f4dfda",
             "installed_by": ["subworkflows"]
           }
         }
