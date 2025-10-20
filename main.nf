@@ -1,6 +1,7 @@
 include { XENIUMRANGER_IMPORT_SEGMENTATION } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
 include { SEGGER_CREATE_TRAIN_PREDICT } from './subworkflows/local/segger_create_train_predict'
 include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
+include { TILED_SEGMENTATION } from './subworkflows/sanger-cellgeni/tiled_segmentation/main'
 
 // Define workflow input params
 params.exp_list = null
