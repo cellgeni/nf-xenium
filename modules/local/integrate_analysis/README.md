@@ -12,6 +12,7 @@ This is a module to integrate most of analysis tools outputs (such as DOT, Tangr
     - path to csv dataframe (*string*)
 
  **out_folder**: path to output folder (*string*)
+ 
  **features**: 
     - list of features to be added: `["obsm/tangram_ct_probs",...]`
     - dictionary of features to be added with final destination: `["obsm/DOT_weights": "obsm/DOT_weights_new",...]`
