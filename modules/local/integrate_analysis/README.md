@@ -1,1 +1,21 @@
+## Description
 This is a module to integrate most of analysis tools outputs (such as DOT, Tangram, CellCharter, NicheCompass etc) to existing "raw" xenium anndata object - either in  h5ad format or in xenium bundle
+
+## Input parameters
+**original_dataset**: 
+    - path to h5ad anndata object (*string*)
+    - path to xenium bundle folder (*string*)
+    - dictionary for mutliple input datasets: {"sample_name": "path_to_sample", ...} 
+ analysis_output:
+    - path to h5ad anndata object (*string*)
+    - path to csv dataframe (*string*)
+ features: 
+    - list of features to be added: `["obsm/tangram_ct_probs",...]`
+    - dictionary of features to be added with final destination: `["obsm/DOT_weights": "obsm/DOT_weights_new",...]`
+ out_fodler: path to output folder (*string*)
+ sample_col: name of column (either in adata.obs or in dataframe) to be used for sample filtering
+ output_type: "h5ad", "spatial_data". Please note, spatial data available only for single datasets with original_dataset being xenium bundle
+ cell_id_col: column of cell ids (to match with anndata) in case of csv analysis_output
+ csv_cols: list of columns to be added to adata.obs (only when analysis_output is csv). "None" means all columns will be added 
+ save_full_df_to: destination where whole dataframe has to be saved in adata - for analysis csv input only get anndata from analysis
+ append_to_X: dictionary - use only when you want write the dataframe matrix to X matrix in anndata. Then you will increase number of vars. it is useful for celltype loadings. Use next example to transfer data from obsm/tangram_ct_pred, and create additional column in  adata.var['feature_type'] with "cell_type_loadings" marker (for segregation between gene expression and cell types), and in case you want to add any prefix to newly created vars: {"obsm/tangram_ct_pred": {"var_prefix":"tangram_", "feature_type_new":"celltype_loadings"}}
