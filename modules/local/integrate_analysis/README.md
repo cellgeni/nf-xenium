@@ -2,17 +2,20 @@
 This is a module to integrate most of analysis tools outputs (such as DOT, Tangram, CellCharter, NicheCompass etc) to existing "raw" xenium anndata object - either in  h5ad format or in xenium bundle
 
 ## Input parameters
-**original_dataset**: 
+**original_dataset** (mandatory): 
     - path to h5ad anndata object (*string*)
     - path to xenium bundle folder (*string*)
     - dictionary for mutliple input datasets: {"sample_name": "path_to_sample", ...} 
- analysis_output:
+
+ **analysis_output** (mandatory):
     - path to h5ad anndata object (*string*)
     - path to csv dataframe (*string*)
- features: 
+
+ **out_folder**: path to output folder (*string*)
+ **features**: 
     - list of features to be added: `["obsm/tangram_ct_probs",...]`
     - dictionary of features to be added with final destination: `["obsm/DOT_weights": "obsm/DOT_weights_new",...]`
- out_fodler: path to output folder (*string*)
+
  sample_col: name of column (either in adata.obs or in dataframe) to be used for sample filtering
  output_type: "h5ad", "spatial_data". Please note, spatial data available only for single datasets with original_dataset being xenium bundle
  cell_id_col: column of cell ids (to match with anndata) in case of csv analysis_output
