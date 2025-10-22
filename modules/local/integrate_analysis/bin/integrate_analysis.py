@@ -3,7 +3,7 @@ import anndata as ad
 import pandas as pd
 import os
 from .write_spatialdata import build_spatialdata_from_xenium
-
+import fire
 
 
 
@@ -109,4 +109,5 @@ def main(original_dataset, analysis_output, out_folder, features = None,
         raise ValueError("Original dataset paths can be parsed only as string or dictionary!")
     
 
-    
+if __name__ == "__main__":
+    fire.Fire(main) 
