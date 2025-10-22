@@ -27,3 +27,7 @@ This is a module to integrate most of analysis tools outputs (such as DOT, Tangr
  
  **save_full_df_to**: destination where whole dataframe has to be saved in adata. Only when you use csv file as **analysis_output**. 
  **append_to_X**: *dict* - use only when you want write the dataframe matrix to X matrix in anndata! Then you will increase number of vars. It might be useful for celltype loadings especially for visualisation or for some type further analysis. Use next example to transfer data from `obsm/tangram_ct_pred`, and create additional column in  `adata.var['feature_type']` with "cell_type_loadings" marker (for segregation between gene expression and cell types), and in case you want to add any prefix to newly created vars: `append_to_X = {"obsm/tangram_ct_pred": {"var_prefix":"tangram_", "feature_type_new":"celltype_loadings"}}`
+
+
+## Running module itself
+**driver.nf** contains workflow with only one process "integrate_analysis". Please check **run_module_lsf.sh** and **run_module_local.sh** for examples of nextflow module running
