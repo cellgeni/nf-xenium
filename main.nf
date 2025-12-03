@@ -18,8 +18,7 @@ params.manifest_sep = ","
 
 
 workflow {
-    ch_transcripts = channel
-        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+    ch_transcripts = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
             [
                 ["id": line.id],
@@ -27,8 +26,7 @@ workflow {
             ]
         }
 
-    ch_bundles = channel
-        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+    ch_bundles = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
             [
                 ["id": line.id],
@@ -76,8 +74,7 @@ workflow XeniumRanger {
 
 workflow XeniumRanger_batch {
 
-    ch_bundles = channel
-        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+    ch_bundles = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
             [
                 ["id": line.id],
@@ -86,8 +83,7 @@ workflow XeniumRanger_batch {
         }
 
 
-    ch_cells = channel
-        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+    ch_cells = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
             [
                 ["id": line.id],
@@ -120,8 +116,7 @@ workflow XeniumRanger_batch {
 
 
 workflow RUN_NICHECOMPASS_WITH_H5ADS {
-    file_list = channel
-        .from(
+    file_list = channel.from(
             file(params.nichecompass_h5ads, checkIfExists: true).splitCsv(header: true)
         )
         .map { line ->
