@@ -2,6 +2,7 @@ include { XENIUMRANGER_IMPORT_SEGMENTATION } from './modules/nf-core/xeniumrange
 include { SEGGER_CREATE_TRAIN_PREDICT } from './subworkflows/local/segger_create_train_predict'
 include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
 include { TILED_SEGMENTATION } from './subworkflows/sanger-cellgeni/tiled_segmentation/main'
+include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
 
 // Define workflow input params
 params.exp_list = null
@@ -126,4 +127,19 @@ workflow RUN_NICHECOMPASS_WITH_H5ADS {
             ]
         }
     NICHECOMPASS(file_list)
+}
+
+
+workflow RUN_PALOM_REGISTRATION {
+    file_list = channel.from(
+            file(params.palom_registration_list, checkIfExists: true).splitCsv(header: true)
+        )
+        .map { line ->
+            [
+                ["id": line.id],
+                file(line.ref_image, checkIfExists: true),
+                file(line.moving_image, checkIfExists: true),
+            ]
+        }
+    SPATIAL_SCRAFTPALOM(file_list)
 }

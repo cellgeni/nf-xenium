@@ -45,6 +45,11 @@
             "git_sha": "81491bf6fcd2c90c7217b5969f0a9b2f41b87fe6",
             "installed_by": ["nichecompass"],
             "patch": "modules/sanger-cellgeni/spatial/nichecompasstraining/spatial-nichecompasstraining.diff"
+          },
+          "spatial/scraftpalom": {
+            "branch": "develop",
+            "git_sha": "c7c54e9b7d6dd5a17f5c04294645c859d7190e74",
+            "installed_by": ["modules"]
           }
         }
       },
