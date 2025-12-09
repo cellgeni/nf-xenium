@@ -48,7 +48,7 @@
           },
           "spatial/scraftpalom": {
             "branch": "develop",
-            "git_sha": "b2c27485dcf9cd026798e5e7556d10899470793c",
+            "git_sha": "0ea9e03bbf9cfbf6fdff03b075beb39517f3c15f",
             "installed_by": ["modules"]
           }
         }
