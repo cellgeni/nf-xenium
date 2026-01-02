@@ -8,8 +8,7 @@ process PROSEG_TO_BAYSOR {
         : 'quay.io/cellgeni/proseg:3.1.0'}"
 
     input:
-    tuple val(meta), path(transcript_metadata)
-    tuple val(meta2), path(cell_polygons)
+    tuple val(meta), path(sd_zarr)
 
     output:
     tuple val(meta), path("*baysor-cell-polygons.geojson"), emit: baysor_cell_polygons
@@ -24,8 +23,7 @@ process PROSEG_TO_BAYSOR {
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
     proseg-to-baysor \\
-        ${transcript_metadata} \\
-        ${cell_polygons} \\
+        ${sd_zarr} \\
         --output-transcript-metadata ${prefix}-baysor-transcript-metadata.csv \\
         --output-cell-polygons ${prefix}-baysor-cell-polygons.geojson \\
         ${args}
