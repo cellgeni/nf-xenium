@@ -3,9 +3,10 @@ include { SEGGER_CREATE_TRAIN_PREDICT } from './subworkflows/local/segger_create
 include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
 include { TILED_SEGMENTATION } from './subworkflows/sanger-cellgeni/tiled_segmentation/main'
 include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
+include { PROSEG_PRESET_PROSEG2BAYSOR } from './subworkflows/local/proseg_subprocess.nf'
 
 // Define workflow input params
-params.exp_list = null
+params.bundles_csv = null
 
 params.expansion_distance = 0
 params.coordinate_transform = []
@@ -16,31 +17,38 @@ params.viz_polygons = []
 params.units = null
 params.default_transcript_file_name = "transcripts.parquet"
 params.manifest_sep = ","
+params.segmentation_method = "proseg"
 
 
 workflow {
-    ch_transcripts = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+    ch_transcripts = channel.from(file(params.bundles_csv, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
             [
                 ["id": line.id],
                 file(line.xenium_exp + params.default_transcript_file_name, checkIfExists: true),
             ]
         }
-
-    ch_bundles = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+    ch_bundles = channel.from(file(params.bundles_csv, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
             [
                 ["id": line.id],
                 file(line.xenium_exp, checkIfExists: true),
-                line.scrnaseq_file ? file(line.scrnaseq_file, checkIfExists: true) : [],
             ]
         }
-
-    SEGGER_CREATE_TRAIN_PREDICT(ch_bundles, ch_transcripts)
-
+    if (params.segmentation_method?.toLowerCase() == "segger") {
+        SEGGER_CREATE_TRAIN_PREDICT(ch_bundles, ch_transcripts)
+        segmentation_result = SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries
+    }
+    else if (params.segmentation_method?.toLowerCase() == "proseg") {
+        PROSEG_PRESET_PROSEG2BAYSOR(ch_bundles, ch_transcripts)
+        segmentation_result = PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons
+    }
+    else {
+        error("Segmentation method '${params.segmentation_method}' not recognised. Please choose either 'segger' or 'proseg'.")
+    }
     for_xenium_ranger = ch_bundles
-        .combine(SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries, by: 0)
-        .map { meta, bundle, sc_reference, cell_boundaries ->
+        .combine(segmentation_result, by: 0)
+        .map { meta, bundle, cell_boundaries ->
             [
                 meta,
                 file(bundle, checkIfExists: true),
@@ -51,7 +59,6 @@ workflow {
                 params.viz_polygons,
             ]
         }
-
     // Create the input tuple for the process
     XENIUMRANGER_IMPORT_SEGMENTATION(
         for_xenium_ranger,
@@ -75,7 +82,7 @@ workflow XeniumRanger {
 
 workflow XeniumRanger_batch {
 
-    ch_bundles = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+    ch_bundles = channel.from(file(params.bundles_csv, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
             [
                 ["id": line.id],
@@ -84,7 +91,7 @@ workflow XeniumRanger_batch {
         }
 
 
-    ch_cells = channel.from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+    ch_cells = channel.from(file(params.bundles_csv, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
             [
                 ["id": line.id],
