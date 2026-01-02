@@ -20,39 +20,34 @@ workflow PROSEG_PRESET_PROSEG2BAYSOR {
     ch_coordinate_space = channel.value("microns")
 
     // run parquet-to-csv
-    PARQUET_TO_CSV(ch_transcripts_parquet, ".gz")
+    PARQUET_TO_CSV(
+        ch_transcripts_parquet,
+        ".gz",
+    )
     ch_versions = ch_versions.mix(PARQUET_TO_CSV.out.versions)
 
     // run proseg with the xenium format
-    PROSEG(PARQUET_TO_CSV.out.transcripts_csv)
+    PROSEG(
+        PARQUET_TO_CSV.out.transcripts_csv,
+        "xenium",
+        ["parquet", "csv", "csv"],
+    )
     ch_versions = ch_versions.mix(PROSEG.out.versions)
 
     // run proseg-to-baysor on the data generated with the proseg run
-    PROSEG_TO_BAYSOR(PROSEG.out.cell_polygons_2d, PROSEG.out.transcript_metadata)
+    // PROSEG_TO_BAYSOR(PROSEG.out.transcript_metadata, PROSEG.out.cell_polygons)
+    PROSEG_TO_BAYSOR(PROSEG.out.sd_zarr)
     ch_versions = ch_versions.mix(PROSEG_TO_BAYSOR.out.versions)
 
-    ch_metadata = PROSEG_TO_BAYSOR.out.xr_metadata
-    ch_polygons = PROSEG_TO_BAYSOR.out.xr_polygons.map { _meta, polygons ->
+    ch_metadata = PROSEG_TO_BAYSOR.out.baysor_transcript_metadata
+    ch_polygons = PROSEG_TO_BAYSOR.out.baysor_cell_polygons.map { _meta, polygons ->
         return [polygons]
     }
 
-    // run xeniumranger import-segmentation
-    XENIUMRANGER_IMPORT_SEGMENTATION(
-        ch_bundle_path,
-        [],
-        [],
-        [],
-        ch_metadata,
-        ch_polygons,
-        ch_coordinate_space,
-    )
-    ch_versions = ch_versions.mix(XENIUMRANGER_IMPORT_SEGMENTATION.out.versions)
-
     emit:
-    cell_polygons_2d = PROSEG.out.cell_polygons_2d // channel: [ val(meta), [ "cell-polygons.geojson.gz" ] ]
-    xr_polygons = PROSEG_TO_BAYSOR.out.xr_polygons // channel: [ val(meta), [ "xr-cell-polygons.geojson" ] ]
-    xr_metadata = PROSEG_TO_BAYSOR.out.xr_metadata // channel: [ [ "xr-transcript-metadata.csv" ] ]
+    proseg_sd_zarr = PROSEG.out.sd_zarr // channel: [ val(meta), [ "cell-polygons.geojson.gz" ] ]
+    xr_polygons = PROSEG_TO_BAYSOR.out.baysor_cell_polygons // channel: [ val(meta), [ "xr-cell-polygons.geojson" ] ]
+    xr_metadata = PROSEG_TO_BAYSOR.out.baysor_transcript_metadata // channel: [ [ "xr-transcript-metadata.csv" ] ]
     coordinate_space = ch_coordinate_space // channel: [ "microns" ]
-    redefined_bundle = XENIUMRANGER_IMPORT_SEGMENTATION.out.bundle // channel: [ val(meta), ["redefined-xenium-bundle"] ]
     versions = ch_versions // channel: [ versions.yml ]
 }
