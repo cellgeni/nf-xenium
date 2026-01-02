@@ -1,15 +1,17 @@
 Changes in component 'nf-core/xeniumranger/import-segmentation'
+'modules/nf-core/xeniumranger/import-segmentation/meta.yml' is unchanged
 Changes in 'xeniumranger/import-segmentation/main.nf':
 --- modules/nf-core/xeniumranger/import-segmentation/main.nf
 +++ modules/nf-core/xeniumranger/import-segmentation/main.nf
-@@ -1,17 +1,13 @@
+@@ -1,17 +1,14 @@
  process XENIUMRANGER_IMPORT_SEGMENTATION {
 -    tag "$meta.id"
 +    tag "${meta.id}"
      label 'process_high'
  
 -    container "nf-core/xeniumranger:3.0.1"
-+    container "quay.io/nf-core/xeniumranger:3.1.1"
++    // container "quay.io/nf-core/xeniumranger:3.1.1"
++    container "quay.io/nf-core/xeniumranger:4.0"
  
      input:
 -    tuple val(meta), path(xenium_bundle)
@@ -25,7 +27,7 @@ Changes in 'xeniumranger/import-segmentation/main.nf':
  
      output:
      tuple val(meta), path("**/outs/**"), emit: outs
-@@ -22,39 +18,40 @@
+@@ -22,39 +19,40 @@
  
      script:
      // Exit if running this module with -profile conda / -profile mamba
@@ -85,7 +87,7 @@ Changes in 'xeniumranger/import-segmentation/main.nf':
          ${args}
  
      cat <<-END_VERSIONS > versions.yml
-@@ -66,7 +63,7 @@
+@@ -66,7 +64,7 @@
      stub:
      // Exit if running this module with -profile conda / -profile mamba
      if (workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1) {
@@ -95,9 +97,8 @@ Changes in 'xeniumranger/import-segmentation/main.nf':
      def prefix = task.ext.prefix ?: "${meta.id}"
      """
 
-'modules/nf-core/xeniumranger/import-segmentation/meta.yml' is unchanged
 'modules/nf-core/xeniumranger/import-segmentation/tests/tags.yml' was created
-'modules/nf-core/xeniumranger/import-segmentation/tests/nextflow.config' is unchanged
 'modules/nf-core/xeniumranger/import-segmentation/tests/main.nf.test' is unchanged
+'modules/nf-core/xeniumranger/import-segmentation/tests/nextflow.config' is unchanged
 'modules/nf-core/xeniumranger/import-segmentation/tests/main.nf.test.snap' is unchanged
 ************************************************************
