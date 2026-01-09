@@ -1,4 +1,5 @@
 .nextflow*
+.nextflow
 work/
 segger_*
 *output
