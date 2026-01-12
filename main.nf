@@ -15,6 +15,7 @@ params.cells = []
 params.transcript_assignment = []
 params.viz_polygons = []
 params.units = null
+// "microns" or "pixels"
 params.default_transcript_file_name = "transcripts.parquet"
 params.manifest_sep = ","
 params.segmentation_method = "proseg"
