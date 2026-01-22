@@ -6,6 +6,6 @@ segger_*
 output*
 *un~
 *swp
-log/
+logs/
 *html
 *csv
