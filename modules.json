@@ -35,6 +35,11 @@
             "git_sha": "16d631eb9cd8180d6381c609374fbf3f52f4dfda",
             "installed_by": ["tiled_segmentation"]
           },
+          "spatial/concath5ads": {
+            "branch": "develop",
+            "git_sha": "9d05d5752e643f6d31f2b3276785dd17ffdd57a7",
+            "installed_by": ["terra"]
+          },
           "spatial/nichecompassanalysis": {
             "branch": "main",
             "git_sha": "c09e8e8f7da9e56b29759ac193cc3f74f2f0cf74",
@@ -53,8 +58,8 @@
           },
           "spatial/terra": {
             "branch": "develop",
-            "git_sha": "700807d63c337ed2442489c0750f7cb0d884fb5d",
-            "installed_by": ["modules"]
+            "git_sha": "0f5fce81a899a1ea660dd842f1a204a97e0af602",
+            "installed_by": ["terra"]
           }
         }
       },
@@ -63,6 +68,11 @@
           "nichecompass": {
             "branch": "main",
             "git_sha": "77546b65c2d3cd96526b45466566e5e79f880b4b",
+            "installed_by": ["subworkflows"]
+          },
+          "terra": {
+            "branch": "develop",
+            "git_sha": "41765f52dc987352556ca41cc25581019c444a0f",
             "installed_by": ["subworkflows"]
           },
           "tiled_segmentation": {

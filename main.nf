@@ -4,6 +4,7 @@ include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
 include { TILED_SEGMENTATION } from './subworkflows/sanger-cellgeni/tiled_segmentation/main'
 include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
 include { PROSEG_PRESET_PROSEG2BAYSOR } from './subworkflows/local/proseg_subprocess.nf'
+include { TERRA } from './subworkflows/sanger-cellgeni/terra/main'
 
 // Define workflow input params
 params.bundles_csv = null
@@ -150,4 +151,18 @@ workflow RUN_PALOM_REGISTRATION {
             ]
         }
     SPATIAL_SCRAFTPALOM(file_list)
+}
+
+
+workflow RUN_TERRA {
+    anndata_list = channel.from(
+            file(params.terra_anndatas, checkIfExists: true).splitCsv(header: true)
+        )
+        .map { line ->
+            [
+                ["id": line.id],
+                line.anndatas.endsWith('zarr') ? files(line.anndatas, type: "dir", checkIfExists: true) : files(line.anndatas, checkIfExists: true),
+            ]
+        }
+    TERRA(anndata_list)
 }
