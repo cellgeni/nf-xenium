@@ -37,7 +37,7 @@
           },
           "spatial/concath5ads": {
             "branch": "develop",
-            "git_sha": "9d05d5752e643f6d31f2b3276785dd17ffdd57a7",
+            "git_sha": "7195bcb46831015552e7d68dbf310761241889af",
             "installed_by": ["terra"]
           },
           "spatial/nichecompassanalysis": {
