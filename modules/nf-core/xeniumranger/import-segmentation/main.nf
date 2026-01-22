@@ -2,8 +2,8 @@ process XENIUMRANGER_IMPORT_SEGMENTATION {
     tag "${meta.id}"
     label 'process_high'
 
-    // container "quay.io/nf-core/xeniumranger:3.1.1"
-    container "quay.io/nf-core/xeniumranger:4.0"
+    // container "quay.io/nf-core/xeniumranger:4.0"
+    container "quay.io/nf-core/xeniumranger:3.1.1"
 
     input:
     tuple val(meta), path(xenium_bundle), path(cells), path(nuclei), path(coordinate_transform), path(transcript_assignment), path(viz_polygons)
