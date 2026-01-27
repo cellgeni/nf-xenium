@@ -9,3 +9,7 @@ output*
 logs/
 *html
 *csv
+.venv/
+trace*
+.python-version
+pyproject.toml
