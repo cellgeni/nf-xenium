@@ -54,7 +54,7 @@ workflow {
             .map { line ->
                 [
                     ["id": line.id],
-                    file(line.xenium_exp + params.default_image_file_path, checkIfExists: true) ?: { error("Image file not found at '${line.xenium_exp}${params.default_image_file_path}'. Please verify the xenium_exp path and xenium version compatibility.") }.call(),
+                    file(line.xenium_exp + params.default_image_file_path, checkIfExists: true),
                 ]
             }
         TILED_SEGMENTATION(ch_images, params.segmentation_method?.toUpperCase())
