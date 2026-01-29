@@ -18,8 +18,12 @@ params.viz_polygons = []
 params.units = null
 // "microns" or "pixels"
 params.default_transcript_file_name = "transcripts.parquet"
+params.default_image_file_path = "morphology_focus/morphology_focus_0000.ome.tif"
 params.manifest_sep = ","
 params.segmentation_method = "proseg"
+// Tiled-segmentation params
+params.cell_diameters = [30]
+params.out_dir = "./results"
 
 
 workflow {
@@ -45,8 +49,19 @@ workflow {
         PROSEG_PRESET_PROSEG2BAYSOR(ch_bundles, ch_transcripts)
         segmentation_result = PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons
     }
+    else if (params.segmentation_method?.toLowerCase() in ["cellpose", "stardist", "instanseg"]) {
+        ch_images = channel.from(file(params.bundles_csv, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+            .map { line ->
+                [
+                    ["id": line.id],
+                    file(line.xenium_exp + params.default_image_file_path, checkIfExists: true) ?: { error("Image file not found at '${line.xenium_exp}${params.default_image_file_path}'. Please verify the xenium_exp path and xenium version compatibility.") }.call(),
+                ]
+            }
+        TILED_SEGMENTATION(ch_images, params.segmentation_method?.toUpperCase())
+        segmentation_result = TILED_SEGMENTATION.out.geojson
+    }
     else {
-        error("Segmentation method '${params.segmentation_method}' not recognised. Please choose either 'segger' or 'proseg'.")
+        error("Segmentation method '${params.segmentation_method}' not recognised. Please choose either 'segger', 'proseg', or one of 'cellpose', 'stardist', or 'instanseg'.")
     }
     for_xenium_ranger = ch_bundles
         .combine(segmentation_result, by: 0)
