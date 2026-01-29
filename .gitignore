@@ -13,3 +13,4 @@ logs/
 trace*
 .python-version
 pyproject.toml
+*out/
