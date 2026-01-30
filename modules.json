@@ -41,13 +41,13 @@
             "installed_by": ["terra"]
           },
           "spatial/nichecompassanalysis": {
-            "branch": "main",
-            "git_sha": "c09e8e8f7da9e56b29759ac193cc3f74f2f0cf74",
+            "branch": "develop",
+            "git_sha": "45c25ab87fd5a3d2243b20a1e06fc34835c74a59",
             "installed_by": ["nichecompass"]
           },
           "spatial/nichecompasstraining": {
-            "branch": "main",
-            "git_sha": "81491bf6fcd2c90c7217b5969f0a9b2f41b87fe6",
+            "branch": "develop",
+            "git_sha": "545cde7535e752a7640a8131a61f5b15b62f8833",
             "installed_by": ["nichecompass"],
             "patch": "modules/sanger-cellgeni/spatial/nichecompasstraining/spatial-nichecompasstraining.diff"
           },
@@ -66,8 +66,8 @@
       "subworkflows": {
         "sanger-cellgeni": {
           "nichecompass": {
-            "branch": "main",
-            "git_sha": "77546b65c2d3cd96526b45466566e5e79f880b4b",
+            "branch": "develop",
+            "git_sha": "45c25ab87fd5a3d2243b20a1e06fc34835c74a59",
             "installed_by": ["subworkflows"]
           },
           "terra": {

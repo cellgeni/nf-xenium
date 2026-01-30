@@ -802,8 +802,7 @@ def build_model(
 
     model = NicheCompass(
         adata,
-        # counts_key=counts_key_effective,
-        counts_key=None,
+        counts_key=counts_key_effective,
         adj_key=params.adj_key,
         cat_covariates_embeds_injection=inj,
         cat_covariates_keys=cat_keys,
@@ -980,10 +979,6 @@ def main(argv: list[str] | None = None) -> None:
     )
 
     logging.info("=== NicheCompass Sample Integration: DONE ===")
-    # timestamp_path = params.run_root / "timestamp.txt"
-    # with open(timestamp_path, "w", encoding="utf-8") as f:
-    #     f.write(f"TIMESTAMP={params.timestamp}")
-    # print(f"TIMESTAMP={params.timestamp}", file=sys.stdout)
     sys.stdout.flush()
 
 

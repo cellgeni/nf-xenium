@@ -1,25 +1,27 @@
 process SPATIAL_NICHECOMPASSANALYSIS {
-  tag "${meta.id}"
-  label 'process_high'
+    tag "${meta.id}"
+    label 'process_high'
 
-  container "quay.io/cellgeni/nichecompass:0.3.0"
+    container "quay.io/cellgeni/nichecompass:0.3.0"
 
-  input:
-  tuple val(meta), path(nichecompass_model), path(nichecompass_run_config), path(nichecompass_data)
+    stageInMode 'copy'
 
-  output:
-  tuple val(meta), path("${out_dir}"), emit: nichecompass_dir
-  tuple val(meta), path("${out_dir}_analysis.ipynb"), emit: notebook
-  path "versions.yml", emit: versions
+    input:
+    tuple val(meta), path(nichecompass_model), path(nichecompass_run_config), path(nichecompass_data)
 
-  when:
-  task.ext.when == null || task.ext.when
+    output:
+    tuple val(meta), path("${out_dir}"), emit: nichecompass_dir
+    tuple val(meta), path("${out_dir}_analysis.ipynb"), emit: notebook
+    path "versions.yml", emit: versions
 
-  script:
-  def args = task.ext.args ?: ''
-  def prefix = task.ext.prefix ?: "${meta.id}"
-  out_dir = "${prefix}_nichecompass"
-  """
+    when:
+    task.ext.when == null || task.ext.when
+
+    script:
+    def args = task.ext.args ?: ''
+    def prefix = task.ext.prefix ?: "${meta.id}"
+    out_dir = "${prefix}_nichecompass"
+    """
     mkdir ${out_dir}
     papermill \\
         "${moduleDir}/resources/usr/bin/nichecompass_analyse_sample_integration.ipynb" \\
@@ -41,11 +43,11 @@ process SPATIAL_NICHECOMPASSANALYSIS {
   END_VERSIONS
   """
 
-  stub:
-  def args = task.ext.args ?: ''
-  def prefix = task.ext.prefix ?: "${meta.id}"
-  out_dir = "${prefix}_nichecompass"
-  """
+    stub:
+    def args = task.ext.args ?: ''
+    def prefix = task.ext.prefix ?: "${meta.id}"
+    out_dir = "${prefix}_nichecompass"
+    """
     mkdir -p "${out_dir}/figures"
     touch "${out_dir}_analysis.ipynb"
 
