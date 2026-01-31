@@ -40,6 +40,11 @@
             "git_sha": "7195bcb46831015552e7d68dbf310761241889af",
             "installed_by": ["terra"]
           },
+          "spatial/dot": {
+            "branch": "develop",
+            "git_sha": "b751ac83f8b1922bfbfd053be06b7b76f9fd58b1",
+            "installed_by": ["modules"]
+          },
           "spatial/nichecompassanalysis": {
             "branch": "develop",
             "git_sha": "45c25ab87fd5a3d2243b20a1e06fc34835c74a59",
