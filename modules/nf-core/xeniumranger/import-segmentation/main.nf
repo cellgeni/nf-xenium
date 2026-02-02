@@ -11,7 +11,7 @@ process XENIUMRANGER_IMPORT_SEGMENTATION {
     val units
 
     output:
-    tuple val(meta), path("**/outs/**"), emit: outs
+    tuple val(meta), path("${meta.id}/outs"), emit: outs
     path "versions.yml", emit: versions
 
     when:
