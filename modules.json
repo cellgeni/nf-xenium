@@ -65,6 +65,11 @@
             "branch": "develop",
             "git_sha": "0f5fce81a899a1ea660dd842f1a204a97e0af602",
             "installed_by": ["terra"]
+          },
+          "spatialdata/export": {
+            "branch": "develop",
+            "git_sha": "6483f9e21b6e8ce67fb1122b1b921baa1c9c5eb2",
+            "installed_by": ["modules"]
           }
         }
       },

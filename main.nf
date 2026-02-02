@@ -5,6 +5,7 @@ include { TILED_SEGMENTATION } from './subworkflows/sanger-cellgeni/tiled_segmen
 include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
 include { PROSEG_PRESET_PROSEG2BAYSOR } from './subworkflows/local/proseg_subprocess.nf'
 include { TERRA } from './subworkflows/sanger-cellgeni/terra/main'
+include { SPATIALDATA_EXPORT } from './modules/sanger-cellgeni/spatialdata/export/main'
 
 // Define workflow input params
 params.bundles_csv = null
@@ -82,6 +83,7 @@ workflow {
         params.expansion_distance,
         "microns",
     )
+    SPATIALDATA_EXPORT(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
 }
 
 workflow XeniumRanger {
