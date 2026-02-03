@@ -1,12 +1,12 @@
-include { XENIUMRANGER_IMPORT_SEGMENTATION } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
-include { SEGGER_CREATE_TRAIN_PREDICT } from './subworkflows/local/segger_create_train_predict'
-include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
-include { TILED_SEGMENTATION } from './subworkflows/sanger-cellgeni/tiled_segmentation/main'
-include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
-include { PROSEG_PRESET_PROSEG2BAYSOR } from './subworkflows/local/proseg_subprocess.nf'
-include { TERRA } from './subworkflows/sanger-cellgeni/terra/main'
-include { SPATIALDATA_EXPORT } from './modules/sanger-cellgeni/spatialdata/export/main'
-include { MULTIQC } from './modules/nf-core/multiqc/main'
+include { XENIUMRANGER_IMPORT_SEGMENTATION } from '../modules/nf-core/xeniumranger/import-segmentation/main.nf'
+include { SEGGER_CREATE_TRAIN_PREDICT } from '../subworkflows/local/segger_create_train_predict'
+include { NICHECOMPASS } from '../subworkflows/sanger-cellgeni/nichecompass/main'
+include { TILED_SEGMENTATION } from '../subworkflows/sanger-cellgeni/tiled_segmentation/main'
+include { SPATIAL_SCRAFTPALOM } from '../modules/sanger-cellgeni/spatial/scraftpalom/main'
+include { PROSEG_PRESET_PROSEG2BAYSOR } from '../subworkflows/local/proseg_subprocess.nf'
+include { TERRA } from '../subworkflows/sanger-cellgeni/terra/main'
+include { SPATIALDATA_EXPORT } from '../modules/sanger-cellgeni/spatialdata/export/main'
+include { MULTIQC } from '../modules/nf-core/multiqc/main'
 
 // Define workflow input params
 params.bundles_csv = null
