@@ -6,6 +6,7 @@ include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpa
 include { PROSEG_PRESET_PROSEG2BAYSOR } from './subworkflows/local/proseg_subprocess.nf'
 include { TERRA } from './subworkflows/sanger-cellgeni/terra/main'
 include { SPATIALDATA_EXPORT } from './modules/sanger-cellgeni/spatialdata/export/main'
+include { MULTIQC } from './modules/nf-core/multiqc/main'
 
 // Define workflow input params
 params.bundles_csv = null
@@ -42,6 +43,7 @@ workflow {
                 file(line.xenium_exp, checkIfExists: true),
             ]
         }
+    // MULTIQC(ch_bundles)
     if (params.segmentation_method?.toLowerCase() == "segger") {
         SEGGER_CREATE_TRAIN_PREDICT(ch_bundles, ch_transcripts)
         segmentation_result = SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries
