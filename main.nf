@@ -84,6 +84,7 @@ workflow {
         "microns",
     )
     SPATIALDATA_EXPORT(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
+    TERRA(SPATIALDATA_EXPORT.out.anndata)
 }
 
 workflow XeniumRanger {
