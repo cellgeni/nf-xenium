@@ -1,0 +1,65 @@
+include { DEFAULT_WORKFLOW } from './workflows/main.nf'
+include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
+include { TERRA } from './subworkflows/sanger-cellgeni/terra/main'
+include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
+
+
+workflow {
+    def ch_transcripts = channel.from(file(params.bundles_csv, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+        .map { line ->
+            [
+                ["id": line.id],
+                file(line.xenium_exp + params.default_transcript_file_name, checkIfExists: true),
+            ]
+        }
+    def ch_bundles = channel.from(file(params.bundles_csv, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+        .map { line ->
+            [
+                ["id": line.id],
+                file(line.xenium_exp, checkIfExists: true),
+            ]
+        }
+    DEFAULT_WORKFLOW(ch_transcripts, ch_bundles)
+}
+
+workflow RUN_PALOM {
+    def image_list = channel.from(
+            file(params.palom_registration_list, checkIfExists: true).splitCsv(header: true)
+        )
+        .map { line ->
+            [
+                ["id": line.id],
+                file(line.ref_image, checkIfExists: true),
+                file(line.moving_image, checkIfExists: true),
+            ]
+        }
+    SPATIAL_SCRAFTPALOM(image_list)
+}
+
+workflow RUN_NICHECOMPASS {
+    params.obs_col = "sample_id"
+    def file_list = channel.from(
+            file(params.nichecompass_h5ads, checkIfExists: true).splitCsv(header: true)
+        )
+        .map { line ->
+            [
+                ["id": line.id],
+                file(line.h5ad, checkIfExists: true),
+                params.obs_col,
+            ]
+        }
+    NICHECOMPASS(file_list)
+}
+
+workflow RUN_TERRA {
+    def anndata_list = channel.from(
+            file(params.terra_anndatas, checkIfExists: true).splitCsv(header: true)
+        )
+        .map { line ->
+            [
+                ["id": line.id],
+                file(line.anndata, checkIfExists: true),
+            ]
+        }
+    TERRA(anndata_list)
+}
