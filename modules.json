@@ -35,6 +35,11 @@
             "git_sha": "16d631eb9cd8180d6381c609374fbf3f52f4dfda",
             "installed_by": ["tiled_segmentation"]
           },
+          "scraft/splith5ad": {
+            "branch": "develop",
+            "git_sha": "4343c5ad72c07ebdea62f35b82d9528ea48d8e89",
+            "installed_by": ["a", "c", "e", "h", "i", "m", "n", "o", "p", "s"]
+          },
           "spatial/concath5ads": {
             "branch": "develop",
             "git_sha": "7195bcb46831015552e7d68dbf310761241889af",
@@ -77,7 +82,7 @@
         "sanger-cellgeni": {
           "nichecompass": {
             "branch": "develop",
-            "git_sha": "45c25ab87fd5a3d2243b20a1e06fc34835c74a59",
+            "git_sha": "27772df8d7ede95339ff92995640b64f38193e5d",
             "installed_by": ["subworkflows"]
           },
           "terra": {
