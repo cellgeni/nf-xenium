@@ -1,4 +1,4 @@
-FROM python:3.10
+FROM python:3.8
 
 # Install bash (and any other needed system packages)
 RUN apt-get update && apt-get install -y bash iputils-ping curl dnsutils

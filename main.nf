@@ -2,6 +2,7 @@ include { DEFAULT_WORKFLOW } from './workflows/main.nf'
 include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
 include { TERRA } from './subworkflows/sanger-cellgeni/terra/main'
 include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
+include { INTEGRATE_ANALYSIS_OMERO } from './workflows/main.nf'
 
 
 workflow {
@@ -20,6 +21,18 @@ workflow {
             ]
         }
     DEFAULT_WORKFLOW(ch_transcripts, ch_bundles)
+}
+
+workflow RUN_INTEGRATE_ANALYSIS_OMERO {
+    // Uses single-sample params expected by INTEGRATE_ANALYSIS_OMERO:
+    // --xenium_bundle (required)
+    // --sample_name (optional)
+    // --omero_image_id (optional)
+    // --analysis_files (optional, csv/h5ad; comma-separated or repeated)
+    // --output_type (h5ad|spatialdata)
+    // --outdir (results)
+
+    INTEGRATE_ANALYSIS_OMERO()
 }
 
 workflow RUN_PALOM {

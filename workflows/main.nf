@@ -6,6 +6,12 @@ include { PROSEG_PRESET_PROSEG2BAYSOR } from '../subworkflows/local/proseg_subpr
 include { TERRA } from '../subworkflows/sanger-cellgeni/terra/main'
 include { SPATIALDATA_EXPORT } from '../modules/sanger-cellgeni/spatialdata/export/main'
 include { MULTIQC } from '../modules/nf-core/multiqc/main'
+include { COPY_XENIUM_BUNDLE } from '../modules/local/copy_xenium_bundle/main'
+include { OMERO_ANNOT_XENIUM } from '../modules/local/omero_annot_xenium/main'
+include { XENIUM_INTEGRATE   } from '../modules/local/integrate_analysis/main'
+
+
+
 
 // Define workflow input params
 params.bundles_csv = null
@@ -78,4 +84,94 @@ workflow DEFAULT_WORKFLOW {
     )
     SPATIALDATA_EXPORT(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
     TERRA(SPATIALDATA_EXPORT.out.anndata)
+}
+
+
+workflow INTEGRATE_ANALYSIS_OMERO {
+
+  if( !params.xenium_bundle && params.original ) {
+    params.xenium_bundle = params.original
+  }
+  if( !params.analysis_files && params.analysis ) {
+    params.analysis_files = params.analysis
+  }
+  if( !params.outdir && params.out_dir ) {
+    params.outdir = params.out_dir
+  }
+
+  def xenium_bundle = file(params.xenium_bundle)
+  def sample_name   = params.sample_name ?: xenium_bundle.baseName
+  def meta          = [ id: sample_name ]
+
+  // Channel always carries: (meta, dataset_path, sample_name)
+  Channel.value(tuple(meta, xenium_bundle, sample_name)).set { ch_current_dataset }
+
+  // ---- OMERO block (copy -> annotate copy -> point ch_current_dataset to copy)
+  if( params.omero_image_id ) {
+
+    // 1) copy
+    COPY_XENIUM_BUNDLE(sample_name, xenium_bundle)
+
+    // COPY emits tuple(sample_name, copied_bundle_folder)
+    COPY_XENIUM_BUNDLE.out
+      .map { s, b -> tuple(meta, b, sample_name) }
+      .set { ch_current_dataset }
+
+    // 2) run OMERO overwrite against the copied bundle
+    def copied_bundle_path = COPY_XENIUM_BUNDLE.out.map { s, b -> b }.first()
+
+    def omero_out_folder        = params.omero_out_folder ?: "${params.outdir ?: 'results'}/omero"
+    def save_images             = params.save_images ?: false
+    def save_polygons           = (params.save_polygons == null) ? true : params.save_polygons
+    def save_csv                = (params.save_csv == null) ? true : params.save_csv
+    def overwrite_xenium_bundle = true
+    def pixelsize               = params.pixelsize ?: 0.2125
+    def flipX                   = params.flipX ?: false
+    def flipY                   = params.flipY ?: false
+    def rot_angle               = params.rot_angle ?: 0
+
+    OMERO_ANNOT_XENIUM(
+      sample_name,
+      params.omero_image_id,
+      omero_out_folder,
+      copied_bundle_path,
+      save_images,
+      save_polygons,
+      save_csv,
+      overwrite_xenium_bundle,
+      pixelsize,
+      flipX,
+      flipY,
+      rot_angle
+    )
+  }
+
+  // ---- integrate external analyses sequentially
+  def analysis_list = []
+  if( params.analysis_files ) {
+    if( params.analysis_files instanceof List ) analysis_list = params.analysis_files
+    else analysis_list = params.analysis_files.toString().split(',')*.trim().findAll{ it }
+  }
+
+  analysis_list.eachWithIndex { a, idx ->
+    def analysis_path = file(a)
+
+    // Build the exact 4-tuple the process expects:
+    // (meta, original_dataset_path, analysis_path, sample_name)
+    ch_current_dataset
+      .map { m, orig, sname -> tuple(m, orig, analysis_path, sname) } \
+      | XENIUM_INTEGRATE
+
+    // Update "current dataset pointer" to the new integrated output
+    if( (params.output_type ?: 'h5ad') == 'spatialdata' ) {
+      XENIUM_INTEGRATE.out[1].set { ch_next }    // (meta, *.zarr)
+      // Turn it back into (meta, dataset_path, sample_name)
+      ch_next.map { m, z -> tuple(m, z, sample_name) }.set { ch_current_dataset }
+    } else {
+      XENIUM_INTEGRATE.out[0].set { ch_next }    // (meta, *.h5ad)
+      ch_next.map { m, h -> tuple(m, h, sample_name) }.set { ch_current_dataset }
+    }
+  }
+
+  ch_current_dataset.view()
 }

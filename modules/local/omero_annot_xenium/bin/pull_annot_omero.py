@@ -3,7 +3,7 @@ import io
 import json
 import logging
 from numpy import random
-
+import re
 import omero
 import numpy as np
 import pandas as pd
@@ -17,6 +17,90 @@ import matplotlib.pyplot as plt
 import fire
 
 log = logging.getLogger(__name__)
+
+def _parse_omero_affine_transform(t):
+    """
+    Parse OMERO shape transform into 6 affine params [a, b, c, d, e, f]
+    matching OMERO's SVG-like 'matrix(a b c d e f)' convention:
+
+        x' = a*x + c*y + e
+        y' = b*x + d*y + f
+
+    Returns None if no usable transform is present.
+    """
+    if t is None:
+        return None
+
+    # OMERO gateway objects usually expose .val or ._val
+    if hasattr(t, "val"):
+        t = t.val
+    elif hasattr(t, "_val"):
+        t = t._val
+
+    if t is None:
+        return None
+
+    s = str(t).strip()
+    if not s or s.lower() in {"none", "null"}:
+        return None
+
+    # Accept: "matrix(a b c d e f)" or "matrix(a,b,c,d,e,f)" or just "a b c d e f"
+    m = re.search(r"matrix\s*\(\s*([^)]+)\s*\)", s, flags=re.IGNORECASE)
+    inside = m.group(1) if m else s
+
+    # Split on commas and/or whitespace
+    parts = [p for p in re.split(r"[,\s]+", inside.strip()) if p]
+    if len(parts) != 6:
+        return None
+
+    try:
+        return [float(x) for x in parts]
+    except ValueError:
+        return None
+
+
+def get_corners_rectangle(primary_shape):
+    """
+    Convert an OMERO RectangleI into corner points compatible with shapely Polygon.
+    Returns a list of [x, y] points (not closed; shapely will close it).
+
+    Handles OMERO rectangle definition (x,y,width,height) and applies an optional
+    OMERO affine transform if present.
+    """
+    x = float(primary_shape.getX()._val)
+    y = float(primary_shape.getY()._val)
+    w = float(primary_shape.getWidth()._val)
+    h = float(primary_shape.getHeight()._val)
+
+    # Top-left, top-right, bottom-right, bottom-left
+    pts = np.array([
+        [x,     y],
+        [x + w, y],
+        [x + w, y + h],
+        [x,     y + h],
+    ], dtype=float)
+
+    # Apply OMERO affine transform if present
+    t = None
+    try:
+        t = primary_shape.getTransform()
+    except Exception:
+        t = None
+
+    aff = _parse_omero_affine_transform(t)
+    if aff is None:
+        return pts.tolist()
+
+    a, b, c, d, e, f = aff
+    M = np.array([[a, c, e],
+                  [b, d, f],
+                  [0, 0, 1]], dtype=float)
+
+    pts_h = np.column_stack([pts, np.ones(len(pts))])  # Nx3
+    out = (M @ pts_h.T).T[:, :2]
+    return out.tolist()
+
+
 
 def get_ellipse_points(primary_shape, num_points = 1000):
     center = [primary_shape.getX()._val, primary_shape.getY()._val]
