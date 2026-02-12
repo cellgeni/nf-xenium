@@ -38,7 +38,19 @@
           "scraft/splith5ad": {
             "branch": "develop",
             "git_sha": "4343c5ad72c07ebdea62f35b82d9528ea48d8e89",
-            "installed_by": ["a", "c", "e", "h", "i", "m", "n", "o", "p", "s"]
+            "installed_by": [
+              "a",
+              "c",
+              "e",
+              "h",
+              "i",
+              "m",
+              "n",
+              "o",
+              "p",
+              "s",
+              "nichecompass"
+            ]
           },
           "spatial/concath5ads": {
             "branch": "develop",
@@ -52,12 +64,12 @@
           },
           "spatial/nichecompassanalysis": {
             "branch": "develop",
-            "git_sha": "45c25ab87fd5a3d2243b20a1e06fc34835c74a59",
+            "git_sha": "8b3b629cc5aaedeaf5a2892d0cbfff5a289e103d",
             "installed_by": ["nichecompass"]
           },
           "spatial/nichecompasstraining": {
             "branch": "develop",
-            "git_sha": "545cde7535e752a7640a8131a61f5b15b62f8833",
+            "git_sha": "21f1226c2beebb7d354a228abbd2cf4639f938aa",
             "installed_by": ["nichecompass"],
             "patch": "modules/sanger-cellgeni/spatial/nichecompasstraining/spatial-nichecompasstraining.diff"
           },
