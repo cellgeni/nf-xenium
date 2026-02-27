@@ -28,6 +28,7 @@ params.default_transcript_file_name = "transcripts.parquet"
 params.default_image_file_path = "morphology_focus/morphology_focus_0000.ome.tif"
 params.manifest_sep = ","
 params.segmentation_method = "proseg"
+params.segmentation_only = true
 // Tiled-segmentation params
 params.cell_diameters = [30]
 params.out_dir = "./results"
@@ -83,7 +84,12 @@ workflow DEFAULT_WORKFLOW {
         "microns",
     )
     SPATIALDATA_EXPORT(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
-    TERRA(SPATIALDATA_EXPORT.out.anndata)
+    if( !params.segmentation_only ) {
+        TERRA(SPATIALDATA_EXPORT.out.anndata)
+    }
+    else {
+        log.info("Skipping TERRA because --segmentation_only is set.")
+    }
 }
 
 
