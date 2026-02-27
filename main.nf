@@ -3,7 +3,7 @@ include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
 include { TERRA } from './subworkflows/sanger-cellgeni/terra/main'
 include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
 include { INTEGRATE_ANALYSIS_OMERO } from './workflows/main.nf'
-
+include { TANGRAM } from './workflows/tangram.nf'
 
 workflow {
     def ch_transcripts = channel.from(file(params.bundles_csv, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
@@ -33,6 +33,11 @@ workflow RUN_INTEGRATE_ANALYSIS_OMERO {
     // --outdir (results)
 
     INTEGRATE_ANALYSIS_OMERO()
+}
+
+workflow RUN_TANGRAM {
+    main:
+    TANGRAM()
 }
 
 workflow RUN_PALOM {

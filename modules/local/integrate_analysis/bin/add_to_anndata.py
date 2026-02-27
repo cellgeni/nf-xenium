@@ -496,14 +496,29 @@ def xenium_to_anndata(
     path = Path(path)
 
     matrix_file = os.path.join(path, "cell_feature_matrix.h5")
-    cells_file = os.path.join(path, "cells.csv.gz")
+    
+    # Check for both compressed and uncompressed cells file
+    cells_file_gz = os.path.join(path, "cells.csv.gz")
+    cells_file_plain = os.path.join(path, "cells.csv")
+    
+    if os.path.exists(cells_file_gz):
+        cells_file = cells_file_gz
+        compression = 'gzip'
+    elif os.path.exists(cells_file_plain):
+        cells_file = cells_file_plain
+        compression = None
+    else:
+        raise FileNotFoundError(
+            f"Neither '{cells_file_gz}' nor '{cells_file_plain}' found in {path}"
+        )
 
     adata = sc.read_10x_h5(matrix_file)
 
     with open(os.path.join(path, "experiment.xenium"), "rt") as f:
         adata.uns["xenium"] = json.load(f)
 
-    adata.obs = pd.read_csv(cells_file, compression="gzip", index_col="cell_id")
+    # Read cells file with proper compression detection and ASSIGN to adata.obs
+    adata.obs = pd.read_csv(cells_file, compression=compression, index_col="cell_id")
 
     adata.obsm["X_spatial"] = adata.obs[["x_centroid", "y_centroid"]].to_numpy()
 
