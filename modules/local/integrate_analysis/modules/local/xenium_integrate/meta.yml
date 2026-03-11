@@ -1,0 +1,35 @@
+name: xenium_integrate
+description: "Integrate Xenium post-analysis into original dataset (h5ad AnnData/Xenium bundle)"
+keywords: [xenium, anndata, spatialdata, post-analysis, integration]
+tools:
+  - name: nf_xenium_integrate_analysis
+    homepage: "https://github.com/cellgeni/nf-xenium/tree/main/modules/local/integrate_analysis"
+    documentation: "https://github.com/cellgeni/nf-xenium/blob/main/modules/local/integrate_analysis/README.md"
+    licence: ["MIT"]
+    identifier: "container:nf_xenium_integrate_analysis"
+
+input:
+  - name: original
+    type: file
+    description: "Original dataset: h5ad anndata file or Xenium bundle directory"
+    pattern: "*"
+  - name: analysis
+    type: file
+    description: "Analysis output to integrate: CSV or h5ad anndata file"
+    pattern: "*"
+  - name: meta
+    type: map
+    description: "Metadata map (must include id)"
+
+output:
+  - name: integrated
+    type: file
+    description: "Integrated result: *.h5ad or *.zarr (if output_type==spatialdata)"
+    pattern: "*.{h5ad,zarr}"
+  - name: version
+    type: file
+    description: "Versions file"
+    pattern: "versions.yml"
+
+authors:
+  - "@sm57"

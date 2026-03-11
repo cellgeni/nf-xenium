@@ -14,6 +14,7 @@ try:
 except ImportError:  # fallback if tifffile is not present
     tifffile = None
 
+
 # -----------------------
 # Reader compatibility layer
 # -----------------------
@@ -22,9 +23,10 @@ def _make_obs_zarr_safe(adata):
         # convert object columns that are string-like (or NA) to categorical
         if pd.api.types.is_object_dtype(s.dtype):
             if s.map(lambda x: (x is None) or isinstance(x, str) or pd.isna(x)).all():
-                adata.obs[col] = s.astype('category')
+                adata.obs[col] = s.astype("category")
     return adata
-   
+
+
 def _xenium_call_compat(path, **opts):
     """
     Call spatialdata_io.xenium with kwargs compatible across versions.
@@ -35,7 +37,7 @@ def _xenium_call_compat(path, **opts):
     # map "newer" names to older equivalents where needed
     synonyms = {
         # boundaries / shapes:
-        "cells_boundaries": "cells_as_shapes",   # older API name
+        "cells_boundaries": "cells_as_shapes",  # older API name
         # raster labels (may be unsupported in older versions):
         "cells_labels": None,
         "nucleus_labels": None,
@@ -63,6 +65,7 @@ def _xenium_call_compat(path, **opts):
 
     return _xenium_reader(path, **norm)
 
+
 # -----------------------
 # Asset detection & loader for focus folder
 # -----------------------
@@ -70,7 +73,7 @@ def _detect_morphology_assets(root: Path):
     """Detect which morphology assets exist in the Xenium bundle."""
     mip_file = root / "morphology_mip.ome.tif"
     focus_file = root / "morphology_focus.ome.tif"
-    focus_dir  = root / "morphology_focus"  # newer XeniumRanger layout
+    focus_dir = root / "morphology_focus"  # newer XeniumRanger layout
 
     exts = {".tif", ".tiff", ".ome.tif", ".ome.tiff"}
     focus_dir_files: List[Path] = []
@@ -87,6 +90,7 @@ def _detect_morphology_assets(root: Path):
         "focus_dir_files": focus_dir_files,  # may be empty
     }
 
+
 def _stack_focus_folder_to_array(files: List[Path]) -> np.ndarray:
     """
     Read a list of per-channel TIFFs (same shape) and stack into (c, y, x).
@@ -101,11 +105,12 @@ def _stack_focus_folder_to_array(files: List[Path]) -> np.ndarray:
             arr = tifffile.imread(f)
         else:
             import imageio.v3 as iio  # lightweight fallback
+
             arr = iio.imread(f)
         # normalize to 2D (y,x) if single-plane; if multi-plane, take first
         if arr.ndim == 3:
             # try (y,x,c) or (z,y,x): pick a 2D slice if needed
-            if arr.shape[-1] in (3,4):  # (y,x,c)
+            if arr.shape[-1] in (3, 4):  # (y,x,c)
                 # convert to grayscale average to keep shape consistent? Prefer channel stacking:
                 # but each file is one channel → choose first channel
                 arr = arr[..., 0]
@@ -123,7 +128,10 @@ def _stack_focus_folder_to_array(files: List[Path]) -> np.ndarray:
     stack = np.stack(readers, axis=0)  # (c, y, x)
     return stack
 
-def _insert_focus_image(sdata: SpatialData, arr_cyx: np.ndarray, name: str = "morphology_focus"):
+
+def _insert_focus_image(
+    sdata: SpatialData, arr_cyx: np.ndarray, name: str = "morphology_focus"
+):
     """
     Insert a (c,y,x) image into SpatialData as Image2DModel.
     """
@@ -131,6 +139,7 @@ def _insert_focus_image(sdata: SpatialData, arr_cyx: np.ndarray, name: str = "mo
         raise ValueError("Expected (c,y,x) array for morphology_focus.")
     img = Image2DModel.parse(arr_cyx, dims=("c", "y", "x"))
     sdata.images[name] = img
+
 
 # -----------------------
 # Main builder
@@ -140,19 +149,21 @@ def build_spatialdata_from_xenium(
     xenium_path: str | Path,
     out_path: str | Path,
     *,
-    instance_key_col: Optional[str] = None,   # column in adata.obs holding label/cell IDs; if None uses index
-    region_preference: Optional[str] = None,  # force region ('cell_labels' or 'cell_boundaries'); else auto
+    instance_key_col: Optional[
+        str
+    ] = None,  # column in adata.obs holding label/cell IDs; if None uses index
+    region_preference: Optional[
+        str
+    ] = None,  # force region ('cell_labels' or 'cell_boundaries'); else auto
     region_key: str = "region",
     instance_key_name: str = "instance_id",
-
     # Auto-detect morphology assets; you can override with True/False
-    include_morphology_mip: Optional[bool] = None,     # None=auto
-    include_morphology_focus: Optional[bool] = None,   # None=auto
-
+    include_morphology_mip: Optional[bool] = None,  # None=auto
+    include_morphology_focus: Optional[bool] = None,  # None=auto
     include_transcripts: bool = False,
     include_nucleus_boundaries: bool = True,
-    include_cells_boundaries: bool = True,   # will map to cells_as_shapes on older API
-    include_aligned_images: bool = True,     # only passed if supported
+    include_cells_boundaries: bool = True,  # will map to cells_as_shapes on older API
+    include_aligned_images: bool = True,  # only passed if supported
     overwrite_out: bool = True,
 ) -> SpatialData:
     """
@@ -226,7 +237,9 @@ def build_spatialdata_from_xenium(
             # fallback: pick first available element
             keys = list(available_labels.keys()) + list(available_shapes.keys())
             if not keys:
-                raise RuntimeError("No label or shape elements found to annotate in SpatialData.")
+                raise RuntimeError(
+                    "No label or shape elements found to annotate in SpatialData."
+                )
             region = keys[0]
 
     # Try to coerce instance IDs to the region index dtype (often integer for boundaries)
@@ -234,10 +247,16 @@ def build_spatialdata_from_xenium(
     if region in available_shapes:
         target_index = available_shapes[region].index
     elif region in available_labels:
-        target_index = available_labels[region].coords.get("z", None)  # labels may not expose an index
+        target_index = available_labels[region].coords.get(
+            "z", None
+        )  # labels may not expose an index
         # if no explicit index, just leave inst as-is
 
-    if target_index is not None and hasattr(target_index, "dtype") and pd.api.types.is_integer_dtype(target_index.dtype):
+    if (
+        target_index is not None
+        and hasattr(target_index, "dtype")
+        and pd.api.types.is_integer_dtype(target_index.dtype)
+    ):
         inst = pd.to_numeric(inst, errors="coerce")
 
     adata.obs[region_key] = pd.Categorical([region] * adata.n_obs)
@@ -259,7 +278,7 @@ def build_spatialdata_from_xenium(
         if region in available_shapes:
             target_ids = available_shapes[region].index
             matched = int(pd.Series(inst).isin(target_ids).sum())
-            match_info = f"{matched} / {len(target_ids)} ({matched/max(1,len(target_ids)):.1%})"
+            match_info = f"{matched} / {len(target_ids)} ({matched / max(1, len(target_ids)):.1%})"
     except Exception:
         pass
 
@@ -279,7 +298,9 @@ def build_spatialdata_from_xenium(
 
     print("SpatialData build report:")
     print(f"- Region annotated: {region}")
-    print(f"- Instance-key column: {'index' if instance_key_col is None else instance_key_col}")
+    print(
+        f"- Instance-key column: {'index' if instance_key_col is None else instance_key_col}"
+    )
     print(f"- Instance ID match: {match_info}")
     print(f"- Loaded elements: {', '.join(present) if present else '(none)'}")
 
