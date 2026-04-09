@@ -30,6 +30,7 @@ params.segmentation_only = true
 // Tiled-segmentation params
 params.cell_diameters = [30]
 params.out_dir = "./results"
+params.export_spatialdata = false
 
 
 workflow DEFAULT_WORKFLOW {
@@ -81,6 +82,9 @@ workflow DEFAULT_WORKFLOW {
     params.expansion_distance,
     "microns",
   )
+  if (params.export_spatialdata) {
+    SPATIALDATA_EXPORT(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
+  }
   SPATIALDATA_EXPORT(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
   if (!params.segmentation_only) {
     TERRA(SPATIALDATA_EXPORT.out.anndata)
