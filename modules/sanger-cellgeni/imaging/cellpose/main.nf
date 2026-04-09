@@ -4,10 +4,8 @@ process IMAGING_CELLPOSE {
     label "medium_mem"
 
     container "${workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container
-        ? "quay.io/cellgeni/tiled_cellpose:0.1.3"
-        : "quay.io/cellgeni/tiled_cellpose:0.1.3"}"
-
-    publishDir params.out_dir + "/naive_cellpose_segmentation"
+        ? "quay.io/cellgeni/tiled_cellpose:0.2.0"
+        : "quay.io/cellgeni/tiled_cellpose:0.2.0"}"
 
     input:
     tuple val(meta), val(x_min), val(y_min), val(x_max), val(y_max), path(image), val(cell_diameter)
@@ -22,6 +20,7 @@ process IMAGING_CELLPOSE {
     prefix = "${meta.id}-${x_min}_${y_min}_${x_max}_${y_max}-diam_${cell_diameter}"
     def args = task.ext.args ?: ''
     """
+    export PYTHONNOUSERSITE=1
     cellpose_seg.py run \
         --image ${image} \
         --x_min ${x_min} \
