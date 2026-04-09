@@ -82,7 +82,6 @@ workflow DEFAULT_WORKFLOW {
   if (params.export_spatialdata) {
     SPATIALDATA_EXPORT(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
   }
-  SPATIALDATA_EXPORT(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
   if (!params.segmentation_only) {
     TERRA(SPATIALDATA_EXPORT.out.anndata)
   }
