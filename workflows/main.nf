@@ -69,19 +69,16 @@ workflow DEFAULT_WORKFLOW {
       [
         meta,
         file(bundle, checkIfExists: true),
-        params.cells ? file(params.cells, checkIfExists: true) : null,
-        file(nuclei, checkIfExists: true),
-        params.coordinate_transform,
         params.transcript_assignment,
         params.viz_polygons,
+        file(nuclei, checkIfExists: true),
+        params.cells ? file(params.cells, checkIfExists: true) : [],
+        params.coordinate_transform,
+        params.units,
       ]
     }
   // Create the input tuple for the process
-  XENIUMRANGER_IMPORT_SEGMENTATION(
-    for_xenium_ranger,
-    params.expansion_distance,
-    params.units,
-  )
+  XENIUMRANGER_IMPORT_SEGMENTATION(for_xenium_ranger)
   if (params.export_spatialdata) {
     SPATIALDATA_EXPORT(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
   }
