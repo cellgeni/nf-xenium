@@ -63,14 +63,14 @@ workflow DEFAULT_WORKFLOW {
   else {
     error("Segmentation method '${params.segmentation_method}' not recognised. Please choose either 'segger', 'proseg', or one of 'cellpose', 'stardist', or 'instanseg'.")
   }
-  def for_xenium_ranger = ch_bundles
+  for_xenium_ranger = ch_bundles
     .combine(segmentation_result, by: 0)
-    .map { meta, bundle, cell_boundaries ->
+    .map { meta, bundle, nuclei ->
       [
         meta,
         file(bundle, checkIfExists: true),
-        file(cell_boundaries, checkIfExists: true),
-        params.nuclei,
+        params.cells ? file(params.cells, checkIfExists: true) : null,
+        file(nuclei, checkIfExists: true),
         params.coordinate_transform,
         params.transcript_assignment,
         params.viz_polygons,
@@ -80,7 +80,7 @@ workflow DEFAULT_WORKFLOW {
   XENIUMRANGER_IMPORT_SEGMENTATION(
     for_xenium_ranger,
     params.expansion_distance,
-    "microns",
+    params.units,
   )
   if (params.export_spatialdata) {
     SPATIALDATA_EXPORT(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
