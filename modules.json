@@ -40,6 +40,21 @@
             "git_sha": "4343c5ad72c07ebdea62f35b82d9528ea48d8e89",
             "installed_by": ["nichecompass"]
           },
+          "segger/export": {
+            "branch": "develop",
+            "git_sha": "494250e96fd53d005e714395885e2ae745c46095",
+            "installed_by": ["segger_predict"]
+          },
+          "segger/segment": {
+            "branch": "develop",
+            "git_sha": "494250e96fd53d005e714395885e2ae745c46095",
+            "installed_by": ["segger_predict"]
+          },
+          "segger/xeniumbundle": {
+            "branch": "develop",
+            "git_sha": "032effa308052afd904a20befe17408f32f6d0c6",
+            "installed_by": ["segger_predict"]
+          },
           "spatial/concath5ads": {
             "branch": "develop",
             "git_sha": "7195bcb46831015552e7d68dbf310761241889af",
@@ -83,6 +98,11 @@
           "nichecompass": {
             "branch": "develop",
             "git_sha": "27772df8d7ede95339ff92995640b64f38193e5d",
+            "installed_by": ["subworkflows"]
+          },
+          "segger_predict": {
+            "branch": "develop",
+            "git_sha": "032effa308052afd904a20befe17408f32f6d0c6",
             "installed_by": ["subworkflows"]
           },
           "terra": {
