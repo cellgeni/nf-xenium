@@ -3,6 +3,7 @@ include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
 include { TERRA } from './subworkflows/sanger-cellgeni/terra/main'
 include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
 include { INTEGRATE_ANALYSIS_OMERO } from './workflows/main.nf'
+include { SEGGER_PREDICT } from './subworkflows/sanger-cellgeni/segger_predict/main'
 include { TANGRAM } from './workflows/tangram.nf'
 
 workflow {
@@ -36,7 +37,6 @@ workflow RUN_INTEGRATE_ANALYSIS_OMERO {
 }
 
 workflow RUN_TANGRAM {
-    main:
     TANGRAM()
 }
 
@@ -80,4 +80,15 @@ workflow RUN_TERRA {
             ]
         }
     TERRA(anndata_list)
+}
+
+workflow RUN_SEGGER_PREDICT {
+    def ch_bundles = channel.from(file(params.bundles_csv, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep ? params.manifest_sep : ","))
+        .map { line ->
+            [
+                ["id": line.id],
+                file(line.xenium_exp, checkIfExists: true),
+            ]
+        }
+    SEGGER_PREDICT(ch_bundles)
 }
