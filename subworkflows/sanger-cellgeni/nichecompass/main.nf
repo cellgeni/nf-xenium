@@ -11,8 +11,15 @@ workflow NICHECOMPASS {
 
     SCRAFT_SPLITH5AD(ch_h5ad)
     ch_versions = ch_versions.mix(SCRAFT_SPLITH5AD.out.versions.first())
-
-    SPATIAL_NICHECOMPASSTRAINING(SCRAFT_SPLITH5AD.out.h5ad_splits)
+    ch_split = SCRAFT_SPLITH5AD.out.h5ad_splits
+        .flatMap { meta, files ->
+        files.collect { f ->
+        def section = f.baseName  // e.g. "C215-FO1-S3"
+            [ ['id': meta.id + "-" + section], f ]
+        }
+    }
+    //ch_split.view()
+    SPATIAL_NICHECOMPASSTRAINING(ch_split)
     ch_versions = ch_versions.mix(SPATIAL_NICHECOMPASSTRAINING.out.versions.first())
 
     SPATIAL_NICHECOMPASSANALYSIS(SPATIAL_NICHECOMPASSTRAINING.out.nichecompass_model)
