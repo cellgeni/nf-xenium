@@ -55,7 +55,6 @@ workflow RUN_PALOM {
 }
 
 workflow RUN_NICHECOMPASS {
-    params.obs_col = "sample_id"
     def file_list = channel.from(
             file(params.nichecompass_h5ads, checkIfExists: true).splitCsv(header: true)
         )
