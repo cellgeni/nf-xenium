@@ -37,7 +37,7 @@
           },
           "scraft/splith5ad": {
             "branch": "develop",
-            "git_sha": "4343c5ad72c07ebdea62f35b82d9528ea48d8e89",
+            "git_sha": "1c00ed9bce2d92ba6e191454b444c01c5371480b",
             "installed_by": ["nichecompass"]
           },
           "segger/export": {
@@ -67,12 +67,12 @@
           },
           "spatial/nichecompassanalysis": {
             "branch": "develop",
-            "git_sha": "8b3b629cc5aaedeaf5a2892d0cbfff5a289e103d",
+            "git_sha": "8b5440715eefcf3e5ac94820bce37440bd37159c",
             "installed_by": ["nichecompass"]
           },
           "spatial/nichecompasstraining": {
             "branch": "develop",
-            "git_sha": "21f1226c2beebb7d354a228abbd2cf4639f938aa",
+            "git_sha": "833204a4b78afc36fde02aa354f6411f9e177940",
             "installed_by": ["nichecompass"],
             "patch": "modules/sanger-cellgeni/spatial/nichecompasstraining/spatial-nichecompasstraining.diff"
           },
