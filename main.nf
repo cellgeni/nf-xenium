@@ -56,12 +56,12 @@ workflow RUN_PALOM {
 
 workflow RUN_NICHECOMPASS {
     def file_list = channel.from(
-            file(params.nichecompass_h5ads, checkIfExists: true).splitCsv(header: true)
+            file(params.manifest, checkIfExists: true).splitCsv(header: true)
         )
         .map { line ->
             [
                 ["id": line.id],
-                file(line.h5ad, checkIfExists: true),
+                file(line.anndata, checkIfExists: true, type:'any'),
                 params.obs_col,
             ]
         }
