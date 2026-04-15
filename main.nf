@@ -7,14 +7,14 @@ include { SEGGER_PREDICT } from './subworkflows/sanger-cellgeni/segger_predict/m
 include { TANGRAM } from './workflows/tangram.nf'
 
 workflow {
-    def ch_transcripts = channel.from(file(params.bundles_csv, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+    def ch_transcripts = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
             [
                 ["id": line.id],
                 file(line.xenium_exp + params.default_transcript_file_name, checkIfExists: true),
             ]
         }
-    def ch_bundles = channel.from(file(params.bundles_csv, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+    def ch_bundles = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
             [
                 ["id": line.id],
@@ -42,7 +42,7 @@ workflow RUN_TANGRAM {
 
 workflow RUN_PALOM {
     def image_list = channel.from(
-            file(params.palom_registration_list, checkIfExists: true).splitCsv(header: true)
+            file(params.manifest, checkIfExists: true).splitCsv(header: true)
         )
         .map { line ->
             [
@@ -61,7 +61,7 @@ workflow RUN_NICHECOMPASS {
         .map { line ->
             [
                 ["id": line.id],
-                file(line.anndata, checkIfExists: true, type:'any'),
+                file(line.anndata, checkIfExists: true, type: 'any'),
                 params.obs_col,
             ]
         }
@@ -70,7 +70,7 @@ workflow RUN_NICHECOMPASS {
 
 workflow RUN_TERRA {
     def anndata_list = channel.from(
-            file(params.terra_anndatas, checkIfExists: true).splitCsv(header: true)
+            file(params.manifest, checkIfExists: true).splitCsv(header: true)
         )
         .map { line ->
             [
@@ -82,7 +82,7 @@ workflow RUN_TERRA {
 }
 
 workflow RUN_SEGGER_PREDICT {
-    def ch_bundles = channel.from(file(params.bundles_csv, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep ? params.manifest_sep : ","))
+    def ch_bundles = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep ? params.manifest_sep : ","))
         .map { line ->
             [
                 ["id": line.id],
