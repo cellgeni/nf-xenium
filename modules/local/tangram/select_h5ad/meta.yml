@@ -1,0 +1,38 @@
+name: "tangram/select_h5ad"
+description: Extract spatial_with_tangram_celltypes.h5ad from a Tangram analysis bundle directory.
+keywords:
+  - tangram
+  - h5ad
+  - utility
+tools:
+  - "bash":
+      description: GNU Bash shell.
+      homepage: "https://www.gnu.org/software/bash/"
+      licence: ["GPL-3.0"]
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information.
+          e.g. `[ id:'sample1' ]`
+    - analysis_bundle:
+        type: directory
+        description: Analysis bundle directory produced by TANGRAM_BUILD_ANALYSIS_BUNDLE.
+        pattern: "analysis_bundle_*"
+output:
+  - h5ad:
+      - - meta:
+            type: map
+            description: Groovy Map containing sample information.
+        - "spatial_with_tangram_celltypes.h5ad":
+            type: file
+            description: Spatial h5ad with Tangram-predicted cell types, extracted from the bundle.
+            pattern: "spatial_with_tangram_celltypes.h5ad"
+  - versions:
+      - versions:
+            type: string
+            description: Tool versions emitted by the module.
+authors:
+  - "@tl10"
+maintainers:
+  - "@tl10"

@@ -1,0 +1,48 @@
+name: "tangram/build_analysis_bundle"
+description: Assemble Tangram output files (gene projections, cell-type h5ad) into a named analysis bundle directory.
+keywords:
+  - tangram
+  - bundle
+  - utility
+tools:
+  - "bash":
+      description: GNU Bash shell.
+      homepage: "https://www.gnu.org/software/bash/"
+      licence: ["GPL-3.0"]
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information.
+          e.g. `[ id:'sample1' ]`
+    - gene_proj:
+        type: file
+        description: Tangram gene projection h5ad (tangram_gene_proj.h5ad).
+        pattern: "*.h5ad"
+    - spatial_ct:
+        type: file
+        description: Spatial h5ad with Tangram cell types (spatial_with_tangram_celltypes.h5ad).
+        pattern: "*.h5ad"
+  - add_imputed_genes:
+      type: boolean
+      description: Include gene_proj in the bundle when true.
+  - add_celltypes:
+      type: boolean
+      description: Include spatial_ct in the bundle when true.
+output:
+  - bundle:
+      - - meta:
+            type: map
+            description: Groovy Map containing sample information.
+        - "analysis_bundle_*":
+            type: directory
+            description: Analysis bundle directory containing selected Tangram outputs.
+            pattern: "analysis_bundle_*"
+  - versions:
+      - versions:
+            type: string
+            description: Tool versions emitted by the module.
+authors:
+  - "@tl10"
+maintainers:
+  - "@tl10"

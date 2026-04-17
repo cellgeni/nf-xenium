@@ -37,7 +37,24 @@ workflow RUN_INTEGRATE_ANALYSIS_OMERO {
 }
 
 workflow RUN_TANGRAM {
-    TANGRAM()
+    if (!params.bundle)   { error("Please provide --bundle /path/to/xenium_bundle_dir") }
+    if (!params.ref_h5ad) { error("Please provide --ref_h5ad /path/to/reference.h5ad") }
+
+    def allowed = ['h5ad', 'spatialdata', 'both']
+    if (!allowed.contains(params.save_format ?: 'h5ad')) {
+        error("Invalid --save_format='${params.save_format}'. Use: ${allowed.join(', ')}")
+    }
+
+    def ref_file = file(params.ref_h5ad, checkIfExists: true)
+
+    def ch_bundles = Channel
+        .fromPath(params.bundle, type: 'dir')
+        .map { dir ->
+            def abs_path = dir.toAbsolutePath()
+            tuple([id: dir.getBaseName(), bundle_abs_path: abs_path.toString()], dir)
+        }
+
+    TANGRAM(ch_bundles, ref_file)
 }
 
 workflow RUN_PALOM {
