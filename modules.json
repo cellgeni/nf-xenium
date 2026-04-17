@@ -38,12 +38,36 @@
           "nichecompass/preprocess": {
             "branch": "develop",
             "git_sha": "0b061aa7b953af0dc669a2829b04066e7fd068f2",
-            "installed_by": ["a", "c", "e", "h", "i", "m", "n", "o", "p", "s"]
+            "installed_by": [
+              "a",
+              "c",
+              "e",
+              "h",
+              "i",
+              "m",
+              "n",
+              "o",
+              "p",
+              "s",
+              "nichecompass"
+            ]
           },
           "nichecompass/train": {
             "branch": "develop",
             "git_sha": "6b1385ee7e547dfd9ff87109bea516f31d730a8a",
-            "installed_by": ["a", "c", "e", "h", "i", "m", "n", "o", "p", "s"]
+            "installed_by": [
+              "a",
+              "c",
+              "e",
+              "h",
+              "i",
+              "m",
+              "n",
+              "o",
+              "p",
+              "s",
+              "nichecompass"
+            ]
           },
           "scraft/splith5ad": {
             "branch": "develop",
@@ -67,22 +91,22 @@
           },
           "segtraq/baseline": {
             "branch": "develop",
-            "git_sha": "7e95723ee9d9715f2ea97052098cc0c285e0d297",
+            "git_sha": "e521acaa09023e22044f54b0e62de1a1e19f77ca",
             "installed_by": ["segtraq_qc"]
           },
           "segtraq/clusteringstability": {
             "branch": "develop",
-            "git_sha": "7e95723ee9d9715f2ea97052098cc0c285e0d297",
+            "git_sha": "e521acaa09023e22044f54b0e62de1a1e19f77ca",
             "installed_by": ["segtraq_qc"]
           },
           "segtraq/regionsimilarity": {
             "branch": "develop",
-            "git_sha": "7e95723ee9d9715f2ea97052098cc0c285e0d297",
+            "git_sha": "e521acaa09023e22044f54b0e62de1a1e19f77ca",
             "installed_by": ["segtraq_qc"]
           },
           "segtraq/volume": {
             "branch": "develop",
-            "git_sha": "7e95723ee9d9715f2ea97052098cc0c285e0d297",
+            "git_sha": "e521acaa09023e22044f54b0e62de1a1e19f77ca",
             "installed_by": ["segtraq_qc"]
           },
           "spatial/concath5ads": {
@@ -118,7 +142,7 @@
           },
           "spatialdata/export": {
             "branch": "develop",
-            "git_sha": "e28ff77d93c63730f0c0ab4aa848b01ba84de3fc",
+            "git_sha": "1d032888207d5d64ce09e8112cf531e90ca55d00",
             "installed_by": ["modules"]
           }
         }
