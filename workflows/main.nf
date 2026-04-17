@@ -7,6 +7,8 @@ include { TERRA } from '../subworkflows/sanger-cellgeni/terra/main'
 include { SPATIALDATA_EXPORT } from '../modules/sanger-cellgeni/spatialdata/export/main'
 include { MULTIQC as MULTIQC_INPUT_BUNDLES } from '../modules/nf-core/multiqc/main'
 include { MULTIQC as MULTIQC_AFTER_XR } from '../modules/nf-core/multiqc/main'
+include { SEGTRAQ_QC as SEGTRAQ_QC_BEFORE } from '../subworkflows/sanger-cellgeni/segtraq_qc/main'
+include { SEGTRAQ_QC as SEGTRAQ_QC_AFTER  } from '../subworkflows/sanger-cellgeni/segtraq_qc/main'
 include { COPY_XENIUM_BUNDLE } from '../modules/local/copy_xenium_bundle/main'
 include { OMERO_ANNOT_XENIUM } from '../modules/local/omero_annot_xenium/main'
 include { XENIUM_INTEGRATE } from '../modules/local/integrate_analysis/main'
@@ -46,6 +48,7 @@ workflow DEFAULT_WORKFLOW {
       .collect()
       .map { files -> tuple([id: 'multiqc_input_bundles'], files, [], [], [], []) }
   )
+  SEGTRAQ_QC_BEFORE(ch_bundles)
 
   def segmentation_result
   if (params.segmentation_method?.toLowerCase() == "segger") {
@@ -86,6 +89,7 @@ workflow DEFAULT_WORKFLOW {
     }
   // Create the input tuple for the process
   XENIUMRANGER_IMPORT_SEGMENTATION(for_xenium_ranger)
+  SEGTRAQ_QC_AFTER(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
   MULTIQC_AFTER_XR(
     XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
       .map { _meta, out -> out }
