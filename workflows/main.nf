@@ -5,7 +5,8 @@ include { TILED_SEGMENTATION } from '../subworkflows/sanger-cellgeni/tiled_segme
 include { PROSEG_PRESET_PROSEG2BAYSOR } from '../subworkflows/local/proseg_subprocess.nf'
 include { TERRA } from '../subworkflows/sanger-cellgeni/terra/main'
 include { SPATIALDATA_EXPORT } from '../modules/sanger-cellgeni/spatialdata/export/main'
-include { MULTIQC } from '../modules/nf-core/multiqc/main'
+include { MULTIQC as MULTIQC_INPUT_BUNDLES } from '../modules/nf-core/multiqc/main'
+include { MULTIQC as MULTIQC_AFTER_XR } from '../modules/nf-core/multiqc/main'
 include { COPY_XENIUM_BUNDLE } from '../modules/local/copy_xenium_bundle/main'
 include { OMERO_ANNOT_XENIUM } from '../modules/local/omero_annot_xenium/main'
 include { XENIUM_INTEGRATE } from '../modules/local/integrate_analysis/main'
@@ -39,7 +40,13 @@ workflow DEFAULT_WORKFLOW {
   ch_bundles
 
   main:
-  // MULTIQC(ch_bundles)
+  MULTIQC_INPUT_BUNDLES(
+    ch_bundles
+      .map { _meta, bundle -> bundle }
+      .collect()
+      .map { files -> tuple([id: 'multiqc_input_bundles'], files, [], [], [], []) }
+  )
+
   def segmentation_result
   if (params.segmentation_method?.toLowerCase() == "segger") {
     SEGGER_CREATE_TRAIN_PREDICT(ch_bundles, ch_transcripts)
@@ -79,6 +86,12 @@ workflow DEFAULT_WORKFLOW {
     }
   // Create the input tuple for the process
   XENIUMRANGER_IMPORT_SEGMENTATION(for_xenium_ranger)
+  MULTIQC_AFTER_XR(
+    XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
+      .map { _meta, out -> out }
+      .collect()
+      .map { files -> tuple([id: 'multiqc_after_xr'], files, [], [], [], []) }
+  )
   if (params.export_spatialdata) {
     SPATIALDATA_EXPORT(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
   }
