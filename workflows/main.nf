@@ -58,7 +58,7 @@ workflow DEFAULT_WORKFLOW {
     segmentation_result = PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons
   }
   else if (params.segmentation_method?.toLowerCase() in ["cellpose", "stardist", "instanseg"]) {
-    def ch_images = channel.from(file(params.bundles_csv, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+    def ch_images = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
       .map { line ->
         [
           ["id": line.id],
