@@ -11,7 +11,7 @@ process SPATIALDATA_EXPORT {
     tuple val(meta), path(bundle)
 
     output:
-    tuple val(meta), path("${prefix}.h5ad"), emit: anndata
+    tuple val(meta), path("${prefix}.zarr"), emit: zarr
     tuple val(meta), path("${prefix}_mask.tif"), path("${prefix}_raw.tif"), emit: images, optional: true
     path "versions.yml", emit: versions
 
@@ -21,13 +21,12 @@ process SPATIALDATA_EXPORT {
     script:
     def args = task.ext.args ?: ''
     prefix = task.ext.prefix ?: "${meta.id}"
-    out_h5ad = "${prefix}.h5ad"
     """
     export NUMBA_DISABLE_JIT=0
     export NUMBA_CACHE_DIR=/tmp/numba_cache
     spatialdata_export.py \\
         ${bundle} \\
-        -o ${out_h5ad} \\
+        -o ${prefix}.zarr \\
         ${args}
 
     cat <<-END_VERSIONS > versions.yml
@@ -41,8 +40,8 @@ process SPATIALDATA_EXPORT {
     prefix = task.ext.prefix ?: "${meta.id}"
     """
     echo ${args}
-    
-    touch ${prefix}.h5ad
+
+    mkdir -p ${prefix}.zarr
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
