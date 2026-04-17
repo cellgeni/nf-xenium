@@ -4,11 +4,11 @@ include { NICHECOMPASS } from '../subworkflows/sanger-cellgeni/nichecompass/main
 include { TILED_SEGMENTATION } from '../subworkflows/sanger-cellgeni/tiled_segmentation/main'
 include { PROSEG_PRESET_PROSEG2BAYSOR } from '../subworkflows/local/proseg_subprocess.nf'
 include { TERRA } from '../subworkflows/sanger-cellgeni/terra/main'
-include { SPATIALDATA_EXPORT } from '../modules/sanger-cellgeni/spatialdata/export/main'
+include { SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_BEFORE ; SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_AFTER } from '../modules/sanger-cellgeni/spatialdata/export/main'
 include { MULTIQC as MULTIQC_INPUT_BUNDLES } from '../modules/nf-core/multiqc/main'
 include { MULTIQC as MULTIQC_AFTER_XR } from '../modules/nf-core/multiqc/main'
 include { SEGTRAQ_QC as SEGTRAQ_QC_BEFORE } from '../subworkflows/sanger-cellgeni/segtraq_qc/main'
-include { SEGTRAQ_QC as SEGTRAQ_QC_AFTER  } from '../subworkflows/sanger-cellgeni/segtraq_qc/main'
+include { SEGTRAQ_QC as SEGTRAQ_QC_AFTER } from '../subworkflows/sanger-cellgeni/segtraq_qc/main'
 include { COPY_XENIUM_BUNDLE } from '../modules/local/copy_xenium_bundle/main'
 include { OMERO_ANNOT_XENIUM } from '../modules/local/omero_annot_xenium/main'
 include { XENIUM_INTEGRATE } from '../modules/local/integrate_analysis/main'
@@ -43,12 +43,10 @@ workflow DEFAULT_WORKFLOW {
 
   main:
   MULTIQC_INPUT_BUNDLES(
-    ch_bundles
-      .map { _meta, bundle -> bundle }
-      .collect()
-      .map { files -> tuple([id: 'multiqc_input_bundles'], files, [], [], [], []) }
+    ch_bundles.map { _meta, bundle -> bundle }.collect().map { files -> tuple([id: 'multiqc_input_bundles'], files, [], [], [], []) }
   )
-  SEGTRAQ_QC_BEFORE(ch_bundles)
+  SPATIALDATA_EXPORT_BEFORE(ch_bundles)
+  SEGTRAQ_QC_BEFORE(SPATIALDATA_EXPORT_BEFORE.out.zarr)
 
   def segmentation_result
   if (params.segmentation_method?.toLowerCase() == "segger") {
@@ -89,18 +87,13 @@ workflow DEFAULT_WORKFLOW {
     }
   // Create the input tuple for the process
   XENIUMRANGER_IMPORT_SEGMENTATION(for_xenium_ranger)
-  SEGTRAQ_QC_AFTER(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
+  SPATIALDATA_EXPORT_AFTER(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
+  SEGTRAQ_QC_AFTER(SPATIALDATA_EXPORT_AFTER.out.zarr)
   MULTIQC_AFTER_XR(
-    XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
-      .map { _meta, out -> out }
-      .collect()
-      .map { files -> tuple([id: 'multiqc_after_xr'], files, [], [], [], []) }
+    XENIUMRANGER_IMPORT_SEGMENTATION.out.outs.map { _meta, out -> out }.collect().map { files -> tuple([id: 'multiqc_after_xr'], files, [], [], [], []) }
   )
-  if (params.export_spatialdata) {
-    SPATIALDATA_EXPORT(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
-  }
   if (!params.segmentation_only) {
-    TERRA(SPATIALDATA_EXPORT.out.anndata)
+    TERRA(SPATIALDATA_EXPORT_AFTER.out.anndata)
   }
   else {
     log.info("Skipping TERRA because --segmentation_only is set.")
