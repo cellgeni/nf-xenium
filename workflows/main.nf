@@ -118,7 +118,7 @@ workflow INTEGRATE_ANALYSIS_OMERO {
   def meta = [id: sample_name]
 
   // Channel always carries: (meta, dataset_path, sample_name)
-  Channel.value(tuple(meta, xenium_bundle, sample_name)).set { ch_current_dataset }
+  ch_current_dataset = channel.value(tuple(meta, xenium_bundle, sample_name))
 
   // ---- OMERO block (copy -> annotate copy -> point ch_current_dataset to copy)
   if (params.omero_image_id) {
@@ -128,11 +128,11 @@ workflow INTEGRATE_ANALYSIS_OMERO {
 
     // COPY emits tuple(sample_name, copied_bundle_folder)
     COPY_XENIUM_BUNDLE.out
-      .map { s, b -> tuple(meta, b, sample_name) }
+      .map { _s, b -> tuple(meta, b, sample_name) }
       .set { ch_current_dataset }
 
     // 2) run OMERO overwrite against the copied bundle
-    def copied_bundle_path = COPY_XENIUM_BUNDLE.out.map { s, b -> b }.first()
+    def copied_bundle_path = COPY_XENIUM_BUNDLE.out.map { _s, b -> b }.first()
 
     def omero_out_folder = params.omero_out_folder ?: "${params.outdir ?: 'results'}/omero"
     def save_images = params.save_images ?: false
@@ -167,11 +167,11 @@ workflow INTEGRATE_ANALYSIS_OMERO {
       analysis_list = params.analysis_files
     }
     else {
-      analysis_list = params.analysis_files.toString().split(',')*.trim().findAll { it }
+      analysis_list = params.analysis_files.toString().split(',')*.trim().findAll { it -> it }
     }
   }
 
-  analysis_list.eachWithIndex { a, idx ->
+  analysis_list.eachWithIndex { a, _idx ->
     def analysis_path = file(a)
 
     // Build the exact 4-tuple the process expects:

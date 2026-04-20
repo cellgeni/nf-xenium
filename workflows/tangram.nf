@@ -112,8 +112,7 @@ workflow TANGRAM {
   MAKE_EMPTY_MARKERS()
 
   // 1) Store bundle absolute paths
-  Channel
-    .fromPath(params.bundle, type: 'dir')
+  ch_bundles = channel.fromPath(params.bundle, type: 'dir')
     .map { dir ->
       def abs_path = dir.toAbsolutePath()
       tuple(
@@ -121,7 +120,6 @@ workflow TANGRAM {
         dir,
       )
     }
-    .set { ch_bundles }
 
   // 2) Bundle -> h5ad
   XENIUM_BUNDLE_TO_H5AD(ch_bundles)
@@ -164,7 +162,7 @@ workflow TANGRAM {
   // 7) Prepare base channel for integration
   ch_bundles
     .join(SELECT_TANGRAM_H5AD.out, by: 0)
-    .map { meta, bundle_dir, analysis_h5ad ->
+    .map { meta, _bundle_dir, analysis_h5ad ->
       def bundle_path = file(meta.bundle_abs_path)
       tuple(meta, bundle_path, analysis_h5ad, meta.id)
     }
