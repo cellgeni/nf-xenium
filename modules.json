@@ -91,22 +91,22 @@
           },
           "segtraq/baseline": {
             "branch": "develop",
-            "git_sha": "e521acaa09023e22044f54b0e62de1a1e19f77ca",
+            "git_sha": "1e8fafcd0a427fd9e0d5d702b16cbbe06b371002",
             "installed_by": ["segtraq_qc"]
           },
           "segtraq/clusteringstability": {
             "branch": "develop",
-            "git_sha": "e521acaa09023e22044f54b0e62de1a1e19f77ca",
+            "git_sha": "bc32447a28a6a8a08e98c25c854efc12e2f35619",
             "installed_by": ["segtraq_qc"]
           },
           "segtraq/regionsimilarity": {
             "branch": "develop",
-            "git_sha": "e521acaa09023e22044f54b0e62de1a1e19f77ca",
+            "git_sha": "28b0d342f57d6345426f952feb104e14a46819a7",
             "installed_by": ["segtraq_qc"]
           },
           "segtraq/volume": {
             "branch": "develop",
-            "git_sha": "e521acaa09023e22044f54b0e62de1a1e19f77ca",
+            "git_sha": "1e8fafcd0a427fd9e0d5d702b16cbbe06b371002",
             "installed_by": ["segtraq_qc"]
           },
           "spatial/concath5ads": {
@@ -161,7 +161,7 @@
           },
           "segtraq_qc": {
             "branch": "develop",
-            "git_sha": "4c1c80170ba09495fae43b5abc27445b31710a9c",
+            "git_sha": "4330c61c4ca04434edc7614e851581aa2bb19223",
             "installed_by": ["subworkflows"]
           },
           "terra": {
