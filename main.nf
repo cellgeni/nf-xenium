@@ -61,8 +61,11 @@ workflow RUN_NICHECOMPASS {
         .map { line ->
             [
                 ["id": line.id],
-                file(line.anndata, checkIfExists: true, type: 'any'),
-                params.obs_col,
+                file(line.anndatas, checkIfExists: true, type: 'any'),
+                params.cell_type_key,
+                params.sample_key,
+                params.counts_key,
+                params.spatial_key,
             ]
         }
     NICHECOMPASS(file_list)
