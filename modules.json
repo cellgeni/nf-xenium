@@ -37,37 +37,13 @@
           },
           "nichecompass/preprocess": {
             "branch": "develop",
-            "git_sha": "0b061aa7b953af0dc669a2829b04066e7fd068f2",
-            "installed_by": [
-              "a",
-              "c",
-              "e",
-              "h",
-              "i",
-              "m",
-              "n",
-              "o",
-              "p",
-              "s",
-              "nichecompass"
-            ]
+            "git_sha": "f4406a0afdc31127edfd6dd4ecfd4709898ac35d",
+            "installed_by": ["nichecompass"]
           },
           "nichecompass/train": {
             "branch": "develop",
-            "git_sha": "6b1385ee7e547dfd9ff87109bea516f31d730a8a",
-            "installed_by": [
-              "a",
-              "c",
-              "e",
-              "h",
-              "i",
-              "m",
-              "n",
-              "o",
-              "p",
-              "s",
-              "nichecompass"
-            ]
+            "git_sha": "d1890ca83e933179541a918c778f41b02160a007",
+            "installed_by": ["nichecompass"]
           },
           "scraft/splith5ad": {
             "branch": "develop",
