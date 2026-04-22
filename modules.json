@@ -42,7 +42,7 @@
           },
           "nichecompass/train": {
             "branch": "develop",
-            "git_sha": "d1890ca83e933179541a918c778f41b02160a007",
+            "git_sha": "420b9c4c42079aa50ba2aec11ccb73cb5b71a889",
             "installed_by": ["nichecompass"]
           },
           "scraft/splith5ad": {
