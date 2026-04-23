@@ -33,7 +33,7 @@ params.out_dir = "./results"
 params.export_spatialdata = false
 
 
-workflow DEFAULT_WORKFLOW {
+workflow RESEGMENT2BUNDLE {
   take:
   ch_transcripts
   ch_bundles

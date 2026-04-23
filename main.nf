@@ -1,4 +1,4 @@
-include { DEFAULT_WORKFLOW } from './workflows/main.nf'
+include { RESEGMENT2BUNDLE } from './workflows/main.nf'
 include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
 include { TERRA } from './subworkflows/sanger-cellgeni/terra/main'
 include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
@@ -31,11 +31,11 @@ workflow {
     )
     SPATIALDATA_EXPORT_BEFORE(ch_bundles)
     SEGTRAQ_QC_BEFORE(SPATIALDATA_EXPORT_BEFORE.out.zarr)
-    DEFAULT_WORKFLOW(ch_transcripts, ch_bundles)
+    RESEGMENT2BUNDLE(ch_transcripts, ch_bundles)
     MULTIQC_AFTER_XR(
-        DEFAULT_WORKFLOW.out.resegmented_bundles.map { _meta, out -> out }.collect().map { files -> tuple([id: 'multiqc_after_xr'], files, [], [], [], []) }
+        RESEGMENT2BUNDLE.out.resegmented_bundles.map { _meta, out -> out }.collect().map { files -> tuple([id: 'multiqc_after_xr'], files, [], [], [], []) }
     )
-    SPATIALDATA_EXPORT_AFTER(DEFAULT_WORKFLOW.out.resegmented_bundles)
+    SPATIALDATA_EXPORT_AFTER(RESEGMENT2BUNDLE.out.resegmented_bundles)
     SEGTRAQ_QC_AFTER(SPATIALDATA_EXPORT_AFTER.out.zarr)
 
     if (!params.segmentation_only) {
