@@ -62,7 +62,6 @@ workflow DEFAULT_WORKFLOW {
   else {
     error("Segmentation method '${params.segmentation_method}' not recognised. Please choose either 'segger', 'proseg', or one of 'cellpose', 'stardist', or 'instanseg'.")
   }
-  def resegmented_bundles
   if (params.segmentation_method?.toLowerCase() != "segger") {
     for_xenium_ranger = ch_bundles
       .combine(segmentation_result, by: 0)
