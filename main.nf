@@ -39,7 +39,7 @@ workflow {
     SEGTRAQ_QC_AFTER(SPATIALDATA_EXPORT_AFTER.out.zarr)
 
     if (!params.segmentation_only) {
-        TERRA(SPATIALDATA_EXPORT_AFTER.out.zarr)
+        TERRA(SPATIALDATA_EXPORT_AFTER.out.anndata_zarr)
     }
     else {
         log.info("Skipping TERRA because --segmentation_only is set.")

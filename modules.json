@@ -118,7 +118,7 @@
           },
           "spatialdata/export": {
             "branch": "develop",
-            "git_sha": "1d032888207d5d64ce09e8112cf531e90ca55d00",
+            "git_sha": "41d220bd0a9db1a0001d50a09e8d72ab7b430f94",
             "installed_by": ["modules"]
           }
         }
