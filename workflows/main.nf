@@ -41,7 +41,7 @@ workflow DEFAULT_WORKFLOW {
   main:
   def segmentation_result
   if (params.segmentation_method?.toLowerCase() == "segger") {
-    SEGGER_PREDICT(ch_bundles, ch_transcripts)
+    SEGGER_PREDICT(ch_bundles)
     segmentation_result = SEGGER_PREDICT.out.xenium_bundle
   }
   else if (params.segmentation_method?.toLowerCase() == "proseg") {
