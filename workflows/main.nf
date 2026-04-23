@@ -4,11 +4,8 @@ include { NICHECOMPASS } from '../subworkflows/sanger-cellgeni/nichecompass/main
 include { TILED_SEGMENTATION } from '../subworkflows/sanger-cellgeni/tiled_segmentation/main'
 include { PROSEG_PRESET_PROSEG2BAYSOR } from '../subworkflows/local/proseg_subprocess.nf'
 include { TERRA } from '../subworkflows/sanger-cellgeni/terra/main'
-include { SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_BEFORE ; SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_AFTER } from '../modules/sanger-cellgeni/spatialdata/export/main'
-include { MULTIQC as MULTIQC_INPUT_BUNDLES } from '../modules/nf-core/multiqc/main'
-include { MULTIQC as MULTIQC_AFTER_XR } from '../modules/nf-core/multiqc/main'
-include { SEGTRAQ_QC as SEGTRAQ_QC_BEFORE } from '../subworkflows/sanger-cellgeni/segtraq_qc/main'
-include { SEGTRAQ_QC as SEGTRAQ_QC_AFTER } from '../subworkflows/sanger-cellgeni/segtraq_qc/main'
+include { SEGGER_PREDICT } from '../subworkflows/sanger-cellgeni/segger_predict/main'
+
 include { COPY_XENIUM_BUNDLE } from '../modules/local/copy_xenium_bundle/main'
 include { OMERO_ANNOT_XENIUM } from '../modules/local/omero_annot_xenium/main'
 include { XENIUM_INTEGRATE } from '../modules/local/integrate_analysis/main'
@@ -42,16 +39,10 @@ workflow DEFAULT_WORKFLOW {
   ch_bundles
 
   main:
-  MULTIQC_INPUT_BUNDLES(
-    ch_bundles.map { _meta, bundle -> bundle }.collect().map { files -> tuple([id: 'multiqc_input_bundles'], files, [], [], [], []) }
-  )
-  SPATIALDATA_EXPORT_BEFORE(ch_bundles)
-  SEGTRAQ_QC_BEFORE(SPATIALDATA_EXPORT_BEFORE.out.zarr)
-
   def segmentation_result
   if (params.segmentation_method?.toLowerCase() == "segger") {
-    SEGGER_CREATE_TRAIN_PREDICT(ch_bundles, ch_transcripts)
-    segmentation_result = SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries
+    SEGGER_PREDICT(ch_bundles, ch_transcripts)
+    segmentation_result = SEGGER_PREDICT.out.segmentation
   }
   else if (params.segmentation_method?.toLowerCase() == "proseg") {
     PROSEG_PRESET_PROSEG2BAYSOR(ch_bundles, ch_transcripts)
@@ -71,33 +62,32 @@ workflow DEFAULT_WORKFLOW {
   else {
     error("Segmentation method '${params.segmentation_method}' not recognised. Please choose either 'segger', 'proseg', or one of 'cellpose', 'stardist', or 'instanseg'.")
   }
-  for_xenium_ranger = ch_bundles
-    .combine(segmentation_result, by: 0)
-    .map { meta, bundle, nuclei ->
-      [
-        meta,
-        file(bundle, checkIfExists: true),
-        params.transcript_assignment,
-        params.viz_polygons,
-        file(nuclei, checkIfExists: true),
-        params.cells ? file(params.cells, checkIfExists: true) : [],
-        params.coordinate_transform,
-        params.units,
-      ]
-    }
-  // Create the input tuple for the process
-  XENIUMRANGER_IMPORT_SEGMENTATION(for_xenium_ranger)
-  SPATIALDATA_EXPORT_AFTER(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
-  SEGTRAQ_QC_AFTER(SPATIALDATA_EXPORT_AFTER.out.zarr)
-  MULTIQC_AFTER_XR(
-    XENIUMRANGER_IMPORT_SEGMENTATION.out.outs.map { _meta, out -> out }.collect().map { files -> tuple([id: 'multiqc_after_xr'], files, [], [], [], []) }
-  )
-  if (!params.segmentation_only) {
-    TERRA(SPATIALDATA_EXPORT_AFTER.out.anndata)
+  def resegmented_bundles
+  if (params.segmentation_method?.toLowerCase() != "segger") {
+    for_xenium_ranger = ch_bundles
+      .combine(segmentation_result, by: 0)
+      .map { meta, bundle, nuclei ->
+        [
+          meta,
+          file(bundle, checkIfExists: true),
+          params.transcript_assignment,
+          params.viz_polygons,
+          file(nuclei, checkIfExists: true),
+          params.cells ? file(params.cells, checkIfExists: true) : [],
+          params.coordinate_transform,
+          params.units,
+        ]
+      }
+    // Create the input tuple for the process
+    XENIUMRANGER_IMPORT_SEGMENTATION(for_xenium_ranger)
+    resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
   }
   else {
-    log.info("Skipping TERRA because --segmentation_only is set.")
+    resegmented_bundles = segmentation_result
   }
+
+  emit:
+  resegmented_bundles = resegmented_bundles // channel: [ val(meta), [ re-segmented bundles ] ] 
 }
 
 

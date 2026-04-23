@@ -5,6 +5,11 @@ include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpa
 include { INTEGRATE_ANALYSIS_OMERO } from './workflows/main.nf'
 include { SEGGER_PREDICT } from './subworkflows/sanger-cellgeni/segger_predict/main'
 include { TANGRAM } from './workflows/tangram.nf'
+include { MULTIQC as MULTIQC_INPUT_BUNDLES } from './modules/nf-core/multiqc/main'
+include { MULTIQC as MULTIQC_AFTER_XR } from './modules/nf-core/multiqc/main'
+include { SEGTRAQ_QC as SEGTRAQ_QC_BEFORE } from './subworkflows/sanger-cellgeni/segtraq_qc/main'
+include { SEGTRAQ_QC as SEGTRAQ_QC_AFTER } from './subworkflows/sanger-cellgeni/segtraq_qc/main'
+include { SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_BEFORE ; SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_AFTER } from './modules/sanger-cellgeni/spatialdata/export/main'
 
 workflow {
     def ch_transcripts = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
@@ -21,7 +26,24 @@ workflow {
                 file(line.xenium_exp, checkIfExists: true),
             ]
         }
+    MULTIQC_INPUT_BUNDLES(
+        ch_bundles.map { _meta, bundle -> bundle }.collect().map { files -> tuple([id: 'multiqc_input_bundles'], files, [], [], [], []) }
+    )
+    SPATIALDATA_EXPORT_BEFORE(ch_bundles)
+    SEGTRAQ_QC_BEFORE(SPATIALDATA_EXPORT_BEFORE.out.zarr)
     DEFAULT_WORKFLOW(ch_transcripts, ch_bundles)
+    MULTIQC_AFTER_XR(
+        DEFAULT_WORKFLOW.out.resegmented_bundles.map { _meta, out -> out }.collect().map { files -> tuple([id: 'multiqc_after_xr'], files, [], [], [], []) }
+    )
+    SEGTRAQ_QC_AFTER(SPATIALDATA_EXPORT_AFTER.out.zarr)
+    SPATIALDATA_EXPORT_AFTER(DEFAULT_WORKFLOW.out.resegmented_bundles)
+
+    if (!params.segmentation_only) {
+        TERRA(SPATIALDATA_EXPORT_AFTER.out.anndata)
+    }
+    else {
+        log.info("Skipping TERRA because --segmentation_only is set.")
+    }
 }
 
 workflow RUN_INTEGRATE_ANALYSIS_OMERO {
