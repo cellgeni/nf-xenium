@@ -35,8 +35,8 @@ workflow {
     MULTIQC_AFTER_XR(
         DEFAULT_WORKFLOW.out.resegmented_bundles.map { _meta, out -> out }.collect().map { files -> tuple([id: 'multiqc_after_xr'], files, [], [], [], []) }
     )
-    SEGTRAQ_QC_AFTER(SPATIALDATA_EXPORT_AFTER.out.zarr)
     SPATIALDATA_EXPORT_AFTER(DEFAULT_WORKFLOW.out.resegmented_bundles)
+    SEGTRAQ_QC_AFTER(SPATIALDATA_EXPORT_AFTER.out.zarr)
 
     if (!params.segmentation_only) {
         TERRA(SPATIALDATA_EXPORT_AFTER.out.anndata)
