@@ -47,7 +47,7 @@
           },
           "rasterio/rasterize": {
             "branch": "develop",
-            "git_sha": "04f6bbe36375946f8f870b044d368771a122ed64",
+            "git_sha": "602023defe5f9bbff566079fcd520b988a845419",
             "installed_by": ["modules"]
           },
           "scraft/splith5ad": {
