@@ -26,17 +26,24 @@ workflow {
                 file(line.xenium_exp, checkIfExists: true),
             ]
         }
-    MULTIQC_INPUT_BUNDLES(
-        ch_bundles.map { _meta, bundle -> bundle }.collect().map { files -> tuple([id: 'multiqc_input_bundles'], files, [], [], [], []) }
-    )
-    SPATIALDATA_EXPORT_BEFORE(ch_bundles)
-    SEGTRAQ_QC_BEFORE(SPATIALDATA_EXPORT_BEFORE.out.zarr)
+    if (params.run_qc) {
+        log.info("Running QC steps before and after resegmentation.")
+        MULTIQC_INPUT_BUNDLES(
+            ch_bundles.map { _meta, bundle -> bundle }.collect().map { files -> tuple([id: 'multiqc_input_bundles'], files, [], [], [], []) }
+        )
+        SPATIALDATA_EXPORT_BEFORE(ch_bundles)
+        SEGTRAQ_QC_BEFORE(SPATIALDATA_EXPORT_BEFORE.out.zarr)
+    }
+
     RESEGMENT2BUNDLE(ch_transcripts, ch_bundles)
-    MULTIQC_AFTER_XR(
-        RESEGMENT2BUNDLE.out.resegmented_bundles.map { _meta, out -> out }.collect().map { files -> tuple([id: 'multiqc_after_xr'], files, [], [], [], []) }
-    )
-    SPATIALDATA_EXPORT_AFTER(RESEGMENT2BUNDLE.out.resegmented_bundles)
-    SEGTRAQ_QC_AFTER(SPATIALDATA_EXPORT_AFTER.out.zarr)
+
+    if (params.run_qc) {
+        MULTIQC_AFTER_XR(
+            RESEGMENT2BUNDLE.out.resegmented_bundles.map { _meta, out -> out }.collect().map { files -> tuple([id: 'multiqc_after_xr'], files, [], [], [], []) }
+        )
+        SPATIALDATA_EXPORT_AFTER(RESEGMENT2BUNDLE.out.resegmented_bundles)
+        SEGTRAQ_QC_AFTER(SPATIALDATA_EXPORT_AFTER.out.zarr)
+    }
 
     if (!params.segmentation_only) {
         TERRA(SPATIALDATA_EXPORT_AFTER.out.anndata_zarr)
