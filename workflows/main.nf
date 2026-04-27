@@ -10,6 +10,7 @@ include { BAYSOR_RUN as BAYSOR_RUN_SEGFREE ; BAYSOR_RUN as BAYSOR_RUN_WITH_PRIOR
 include { COPY_XENIUM_BUNDLE } from '../modules/local/copy_xenium_bundle/main'
 include { OMERO_ANNOT_XENIUM } from '../modules/local/omero_annot_xenium/main'
 include { XENIUM_INTEGRATE } from '../modules/local/integrate_analysis/main'
+include { RASTERIO_RASTERIZE } from '../modules/sanger-cellgeni/rasterio/rasterize/main'
 
 
 // Define workflow input params
@@ -73,8 +74,9 @@ workflow RESEGMENT2BUNDLE {
     TILED_SEGMENTATION(ch_images, tiled_method)
     if (params.segmentation_method?.toLowerCase() == "baysor_run") {
       def ch_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
-      def ch_prior = TILED_SEGMENTATION.out.geojson.map { _meta, geojson -> geojson }
-      BAYSOR_RUN_WITH_PRIOR(ch_transcripts, ch_prior, ch_config, params.baysor_scale ?: 30)
+      // def ch_prior = TILED_SEGMENTATION.out.geojson.map { _meta, geojson -> geojson }
+      RASTERIO_RASTERIZE(TILED_SEGMENTATION.out.geojson)
+      BAYSOR_RUN_WITH_PRIOR(ch_transcripts, RASTERIO_RASTERIZE.out.rasterized, ch_config, params.baysor_scale ?: 30)
       segmentation_result = BAYSOR_RUN_WITH_PRIOR.out.segmentation
     }
     else {

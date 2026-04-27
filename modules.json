@@ -45,6 +45,11 @@
             "git_sha": "420b9c4c42079aa50ba2aec11ccb73cb5b71a889",
             "installed_by": ["nichecompass"]
           },
+          "rasterio/rasterize": {
+            "branch": "develop",
+            "git_sha": "04f6bbe36375946f8f870b044d368771a122ed64",
+            "installed_by": ["modules"]
+          },
           "scraft/splith5ad": {
             "branch": "develop",
             "git_sha": "1c00ed9bce2d92ba6e191454b444c01c5371480b",
