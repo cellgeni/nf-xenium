@@ -5,6 +5,7 @@ include { TILED_SEGMENTATION } from '../subworkflows/sanger-cellgeni/tiled_segme
 include { PROSEG_PRESET_PROSEG2BAYSOR } from '../subworkflows/local/proseg_subprocess.nf'
 include { TERRA } from '../subworkflows/sanger-cellgeni/terra/main'
 include { SEGGER_PREDICT } from '../subworkflows/sanger-cellgeni/segger_predict/main'
+include { BAYSOR_RUN as BAYSOR_RUN_SEGFREE ; BAYSOR_RUN as BAYSOR_RUN_WITH_PRIOR } from '../modules/local/baysor/run/main'
 
 include { COPY_XENIUM_BUNDLE } from '../modules/local/copy_xenium_bundle/main'
 include { OMERO_ANNOT_XENIUM } from '../modules/local/omero_annot_xenium/main'
@@ -26,6 +27,9 @@ params.default_transcript_file_name = "transcripts.parquet"
 params.default_image_file_path = "morphology_focus/morphology_focus_0000.ome.tif"
 params.manifest_sep = ","
 params.segmentation_method = "proseg"
+params.baysor_prior_method = "cellpose"
+params.baysor_config = []
+params.baysor_scale = 30
 params.segmentation_only = true
 // Tiled-segmentation params
 params.cell_diameters = [30]
@@ -48,7 +52,17 @@ workflow RESEGMENT2BUNDLE {
     PROSEG_PRESET_PROSEG2BAYSOR(ch_bundles, ch_transcripts)
     segmentation_result = PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons
   }
-  else if (params.segmentation_method?.toLowerCase() in ["cellpose", "stardist", "instanseg"]) {
+  else if (params.segmentation_method?.toLowerCase() == "baysor_segfree") {
+    def ch_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
+    BAYSOR_RUN_SEGFREE(ch_transcripts, [], ch_config, params.baysor_scale ?: 30)
+    segmentation_result = BAYSOR_RUN_SEGFREE.out.segmentation
+  }
+  else if (params.segmentation_method?.toLowerCase() in ["cellpose", "stardist", "instanseg", "baysor_run"]) {
+    // for standalone image-based methods the tiled method is the segmentation_method itself;
+    // for baysor_run it is params.baysor_prior_method, and the tiled output is passed to baysor
+    def tiled_method = params.segmentation_method?.toLowerCase() == "baysor_run"
+      ? params.baysor_prior_method?.toUpperCase()
+      : params.segmentation_method?.toUpperCase()
     def ch_images = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
       .map { line ->
         [
@@ -56,28 +70,35 @@ workflow RESEGMENT2BUNDLE {
           file(line.xenium_exp + params.default_image_file_path, checkIfExists: true),
         ]
       }
-    TILED_SEGMENTATION(ch_images, params.segmentation_method?.toUpperCase())
-    segmentation_result = TILED_SEGMENTATION.out.geojson
+    TILED_SEGMENTATION(ch_images, tiled_method)
+    if (params.segmentation_method?.toLowerCase() == "baysor_run") {
+      def ch_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
+      def ch_prior = TILED_SEGMENTATION.out.geojson.map { _meta, geojson -> geojson }
+      BAYSOR_RUN_WITH_PRIOR(ch_transcripts, ch_prior, ch_config, params.baysor_scale ?: 30)
+      segmentation_result = BAYSOR_RUN_WITH_PRIOR.out.segmentation
+    }
+    else {
+      segmentation_result = TILED_SEGMENTATION.out.geojson
+    }
   }
   else {
-    error("Segmentation method '${params.segmentation_method}' not recognised. Please choose either 'segger', 'proseg', or one of 'cellpose', 'stardist', or 'instanseg'.")
+    error("Segmentation method '${params.segmentation_method}' not recognised. Please choose one of: 'segger', 'proseg', 'cellpose', 'stardist', 'instanseg', 'baysor_segfree', or 'baysor_run'.")
   }
   if (params.segmentation_method?.toLowerCase() != "segger") {
     for_xenium_ranger = ch_bundles
       .combine(segmentation_result, by: 0)
-      .map { meta, bundle, nuclei ->
+      .map { meta, bundle, seg_file ->
         [
           meta,
           file(bundle, checkIfExists: true),
           params.transcript_assignment,
           params.viz_polygons,
-          file(nuclei, checkIfExists: true),
-          params.cells ? file(params.cells, checkIfExists: true) : [],
+          [],
+          file(seg_file, checkIfExists: true),
           params.coordinate_transform,
           params.units,
         ]
       }
-    // Create the input tuple for the process
     XENIUMRANGER_IMPORT_SEGMENTATION(for_xenium_ranger)
     resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
   }
