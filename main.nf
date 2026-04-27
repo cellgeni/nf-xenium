@@ -37,11 +37,12 @@ workflow {
 
     RESEGMENT2BUNDLE(ch_transcripts, ch_bundles)
 
+    SPATIALDATA_EXPORT_AFTER(RESEGMENT2BUNDLE.out.resegmented_bundles)
+
     if (params.run_qc) {
         MULTIQC_AFTER_XR(
             RESEGMENT2BUNDLE.out.resegmented_bundles.map { _meta, out -> out }.collect().map { files -> tuple([id: 'multiqc_after_xr'], files, [], [], [], []) }
         )
-        SPATIALDATA_EXPORT_AFTER(RESEGMENT2BUNDLE.out.resegmented_bundles)
         SEGTRAQ_QC_AFTER(SPATIALDATA_EXPORT_AFTER.out.zarr)
     }
 
