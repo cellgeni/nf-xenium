@@ -74,10 +74,10 @@ workflow RESEGMENT2BUNDLE {
     TILED_SEGMENTATION(ch_images, tiled_method)
     if (params.segmentation_method?.toLowerCase() == "baysor_run") {
       def ch_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
-      // def ch_prior = TILED_SEGMENTATION.out.geojson.map { _meta, geojson -> geojson }
       RASTERIO_RASTERIZE(TILED_SEGMENTATION.out.geojson.combine(ch_images, by: 0))
-      BAYSOR_RUN_WITH_PRIOR(ch_transcripts, RASTERIO_RASTERIZE.out.label_image, ch_config, params.baysor_scale ?: 30)
-      segmentation_result = BAYSOR_RUN_WITH_PRIOR.out.segmentation
+      def ch_label_image = RASTERIO_RASTERIZE.out.label_image.map { _meta, label_img -> label_img }
+      BAYSOR_RUN_WITH_PRIOR(ch_transcripts, ch_label_image, ch_config, params.baysor_scale ?: 30)
+      segmentation_result = BAYSOR_RUN_WITH_PRIOR.out.polygons2d
     }
     else {
       segmentation_result = TILED_SEGMENTATION.out.geojson
