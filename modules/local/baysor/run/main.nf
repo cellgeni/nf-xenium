@@ -22,7 +22,7 @@ process BAYSOR_RUN {
     path ("${out_dir_name}/*.loom"), emit: loom
     path ("${out_dir_name}/*.html"), emit: htmls
     path ("${out_dir_name}/segmentation_cell_stats.csv"), emit: stats
-    path ("${out_dir_name}/versions.yml"), emit: versions
+    path ("versions.yml"), emit: versions
 
     when:
     task.ext.when == null || task.ext.when
