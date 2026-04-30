@@ -43,6 +43,7 @@ process BAYSOR_RUN {
         ${scaling_factor} \\
         --config=${config} \\
         -o ./${out_dir_name}/ \\
+        --plot \\
         ${args}
     mv ${out_dir_name}/segmentation_polygons_2d.json ${out_dir_name}/segmentation_polygons_2d.geojson
     mv ${out_dir_name}/segmentation_polygons_3d.json ${out_dir_name}/segmentation_polygons_3d.geojson
