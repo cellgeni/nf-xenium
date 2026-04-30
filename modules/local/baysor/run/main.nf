@@ -15,8 +15,8 @@ process BAYSOR_RUN {
 
     output:
     tuple val(meta), path("${out_dir_name}/segmentation.csv"), emit: segmentation
-    tuple val(meta), path("${out_dir_name}/segmentation_polygons_2d.json"), emit: polygons2d
-    tuple val(meta), path("${out_dir_name}/segmentation_polygons_3d.json"), emit: polygons3d
+    tuple val(meta), path("${out_dir_name}/segmentation_polygons_2d.geojson"), emit: polygons2d
+    tuple val(meta), path("${out_dir_name}/segmentation_polygons_3d.geojson"), emit: polygons3d
     path ("${out_dir_name}/*.toml"), emit: params
     path ("${out_dir_name}/*.log"), emit: log
     path ("${out_dir_name}/*.loom"), emit: loom
@@ -36,13 +36,16 @@ process BAYSOR_RUN {
     def scaling_factor = scale ? "--scale=${scale}" : ""
     out_dir_name = "${meta.id}_baysor_output"
     """
+    mkdir ${out_dir_name}
     baysor run \\
         ${transcripts} \\
         ${prior_seg} \\
         ${scaling_factor} \\
         --config=${config} \\
-        -o ./${out_dir_name} \\
+        -o ./${out_dir_name}/ \\
         ${args}
+    mv ${out_dir_name}/segmentation_polygons_2d.json ${out_dir_name}/segmentation_polygons_2d.geojson
+    mv ${out_dir_name}/segmentation_polygons_3d.json ${out_dir_name}/segmentation_polygons_3d.geojson
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
@@ -57,8 +60,8 @@ process BAYSOR_RUN {
     """
     mkdir ${out_dir_name}
     touch ${out_dir_name}/segmentation.csv
-    touch ${out_dir_name}/segmentation_polygons_2d.json
-    touch ${out_dir_name}/segmentation_polygons_3d.json
+    touch ${out_dir_name}/segmentation_polygons_2d.geojson
+    touch ${out_dir_name}/segmentation_polygons_3d.geojson
     touch ${out_dir_name}/segmentation_log.log
     touch ${out_dir_name}/segmentation_counts.loom
     touch ${out_dir_name}/segmentation_cell_stats.csv
