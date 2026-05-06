@@ -37,14 +37,14 @@ process SEGGER_CREATE_DATASET {
         --data_dir ${dataset_out} \\
         --sample_type ${format} \\
         --n_workers ${task.cpus} \\
-        --tile_width ${task.tile_width} \\
-        --tile_height ${task.tile_height} \\
+        --tile_width ${task.ext.tile_width} \\
+        --tile_height ${task.ext.tile_height} \\
         ${scrnaseq_ref_str} \\
         ${args}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        segger: ${task.version}
+        segger: ${task.ext.version}
     END_VERSIONS
     """
 
@@ -55,7 +55,7 @@ process SEGGER_CREATE_DATASET {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        segger: ${task.version}
+        segger: ${task.ext.version}
     END_VERSIONS
     """
 }

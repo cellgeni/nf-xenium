@@ -30,15 +30,15 @@ process SEGGER_TRAIN {
         --models_dir ${meta.id}_trained_models \\
         --sample_tag ${meta.id} \\
         --num_workers ${task.cpus} \\
-        --batch_size ${task.batch_size} \\
-        --max_epochs ${task.max_epochs} \\
-        --devices ${task.devices} \\
+        --batch_size ${task.ext.batch_size} \\
+        --max_epochs ${task.ext.max_epochs} \\
+        --devices ${task.ext.devices} \\
         --accelerator ${params.segger_accelerator} \\
         ${args}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        segger: "${task.version}"
+        segger: "${task.ext.version}"
     END_VERSIONS
     """
 
@@ -47,7 +47,7 @@ process SEGGER_TRAIN {
     mkdir -p models_dir/
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        segger: "${task.version}"
+        segger: "${task.ext.version}"
     END_VERSIONS
     """
 }
