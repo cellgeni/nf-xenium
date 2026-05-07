@@ -22,12 +22,12 @@ params.nuclei = []
 params.cells = []
 params.transcript_assignment = []
 params.viz_polygons = []
-params.units = null
 // "microns" or "pixels"
 params.default_transcript_file_name = "transcripts.parquet"
 params.default_image_file_path = "morphology_focus/morphology_focus_0000.ome.tif"
 params.manifest_sep = ","
 params.segmentation_method = "proseg"
+params.units = params.containsKey('units') && params.units ? params.units : (params.segmentation_method?.toString()?.toLowerCase() == "proseg" ? "microns" : "pixels")
 params.baysor_prior_method = "cellpose"
 params.baysor_config = []
 params.baysor_scale = 30
