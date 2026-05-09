@@ -37,7 +37,13 @@ workflow {
 
     RESEGMENT2BUNDLE(ch_transcripts, ch_bundles)
 
-    SPATIALDATA_EXPORT_AFTER(RESEGMENT2BUNDLE.out.resegmented_bundles)
+    def run_spatialdata_export_after = params.run_qc || !params.segmentation_only || params.export_spatialdata
+    if (run_spatialdata_export_after) {
+        SPATIALDATA_EXPORT_AFTER(RESEGMENT2BUNDLE.out.resegmented_bundles)
+    }
+    else {
+        log.info("Skipping SPATIALDATA_EXPORT_AFTER because it is not required by QC, TERRA, or --export_spatialdata.")
+    }
 
     if (params.run_qc) {
         MULTIQC_AFTER_XR(
