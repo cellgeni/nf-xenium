@@ -47,7 +47,7 @@ workflow RESEGMENT2BUNDLE {
   def segmentation_result
   if (params.segmentation_method?.toLowerCase() == "segger") {
     SEGGER_PREDICT(ch_bundles)
-    segmentation_result = SEGGER_PREDICT.out.xenium_bundle
+    segmentation_result = SEGGER_PREDICT.out.geojson
   }
   else if (params.segmentation_method?.toLowerCase() == "proseg") {
     PROSEG_PRESET_PROSEG2BAYSOR(ch_bundles, ch_transcripts)
@@ -86,27 +86,22 @@ workflow RESEGMENT2BUNDLE {
   else {
     error("Segmentation method '${params.segmentation_method}' not recognised. Please choose one of: 'segger', 'proseg', 'cellpose', 'stardist', 'instanseg', 'baysor_segfree', or 'baysor_run'.")
   }
-  if (params.segmentation_method?.toLowerCase() != "segger") {
-    for_xenium_ranger = ch_bundles
-      .combine(segmentation_result, by: 0)
-      .map { meta, bundle, seg_file ->
-        [
-          meta,
-          file(bundle, checkIfExists: true),
-          params.transcript_assignment,
-          params.viz_polygons,
-          [],
-          file(seg_file, checkIfExists: true),
-          params.coordinate_transform,
-          params.units,
-        ]
-      }
-    XENIUMRANGER_IMPORT_SEGMENTATION(for_xenium_ranger)
-    resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
-  }
-  else {
-    resegmented_bundles = segmentation_result
-  }
+  for_xenium_ranger = ch_bundles
+    .combine(segmentation_result, by: 0)
+    .map { meta, bundle, seg_file ->
+      [
+        meta,
+        file(bundle, checkIfExists: true),
+        params.transcript_assignment,
+        params.viz_polygons,
+        [],
+        file(seg_file, checkIfExists: true),
+        params.coordinate_transform,
+        params.units,
+      ]
+    }
+  XENIUMRANGER_IMPORT_SEGMENTATION(for_xenium_ranger)
+  resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
 
   emit:
   resegmented_bundles = resegmented_bundles // channel: [ val(meta), [ re-segmented bundles ] ] 
