@@ -60,6 +60,11 @@
             "git_sha": "494250e96fd53d005e714395885e2ae745c46095",
             "installed_by": ["segger_predict"]
           },
+          "segger/exportgeojson": {
+            "branch": "develop",
+            "git_sha": "15a84e862cbabe26b89cbdc3987fed5ec13a6f12",
+            "installed_by": ["_", "c", "d", "e", "g", "i", "p", "r", "s", "t"]
+          },
           "segger/segment": {
             "branch": "develop",
             "git_sha": "494250e96fd53d005e714395885e2ae745c46095",
@@ -137,7 +142,7 @@
           },
           "segger_predict": {
             "branch": "develop",
-            "git_sha": "032effa308052afd904a20befe17408f32f6d0c6",
+            "git_sha": "5bb698c3f3014f8d44017dd2daf2f504d0c2acb7",
             "installed_by": ["subworkflows"]
           },
           "segtraq_qc": {
