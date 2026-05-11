@@ -62,7 +62,7 @@
           },
           "segger/exportgeojson": {
             "branch": "develop",
-            "git_sha": "16adf1a09d5b442b6d538992d8daeaaf3c1b99e9",
+            "git_sha": "e34e78cb597ea83a59bc67c129217ca0212e6f05",
             "installed_by": ["segger_predict"]
           },
           "segger/segment": {
