@@ -7,7 +7,7 @@
         "sanger-cellgeni": {
           "imaging/cellpose": {
             "branch": "develop",
-            "git_sha": "2107017ee52361c8a11c924e5669eaf4b6a49b22",
+            "git_sha": "2c599c65694c9ecf4b423e59d8da507cd4a4646d",
             "installed_by": ["tiled_segmentation"]
           },
           "imaging/deepcell": {
