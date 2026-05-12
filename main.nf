@@ -20,7 +20,8 @@ workflow {
                 file(line.xenium_exp, checkIfExists: true),
             ]
         }
-    ch_mirrored_bundles = LOCALMIRROR(ch_bundles).out.mirrored
+    LOCALMIRROR(ch_bundles)
+    ch_mirrored_bundles = LOCALMIRROR.out.mirrored
 
     def ch_transcripts = ch_mirrored_bundles.map { line ->
         [
