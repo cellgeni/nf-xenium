@@ -35,6 +35,11 @@
             "git_sha": "45c25ab87fd5a3d2243b20a1e06fc34835c74a59",
             "installed_by": ["tiled_segmentation"]
           },
+          "localmirror": {
+            "branch": "develop",
+            "git_sha": "65f6f153b6fc42ee63f53bd41457ee647dd8509a",
+            "installed_by": ["modules"]
+          },
           "nichecompass/preprocess": {
             "branch": "develop",
             "git_sha": "ad770b10996910f52b43ff6691a0336373d1115b",

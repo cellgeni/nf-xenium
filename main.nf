@@ -10,15 +10,9 @@ include { MULTIQC as MULTIQC_AFTER_XR } from './modules/nf-core/multiqc/main'
 include { SEGTRAQ_QC as SEGTRAQ_QC_BEFORE } from './subworkflows/sanger-cellgeni/segtraq_qc/main'
 include { SEGTRAQ_QC as SEGTRAQ_QC_AFTER } from './subworkflows/sanger-cellgeni/segtraq_qc/main'
 include { SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_BEFORE ; SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_AFTER } from './modules/sanger-cellgeni/spatialdata/export/main'
+include { LOCALMIRROR } from './modules/sanger-cellgeni/localmirror/main'
 
 workflow {
-    def ch_transcripts = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
-        .map { line ->
-            [
-                ["id": line.id],
-                file(line.xenium_exp + params.default_transcript_file_name, checkIfExists: true),
-            ]
-        }
     def ch_bundles = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
             [
@@ -26,17 +20,24 @@ workflow {
                 file(line.xenium_exp, checkIfExists: true),
             ]
         }
+    ch_mirrored_bundles = LOCALMIRROR(ch_bundles).out.mirrored
+
+    def ch_transcripts = ch_mirrored_bundles.map { line ->
+        [
+            ["id": line.id],
+            file(line.xenium_exp + params.default_transcript_file_name, checkIfExists: true),
+        ]
+    }
     if (params.run_qc) {
         log.info("Running QC steps before and after resegmentation.")
         MULTIQC_INPUT_BUNDLES(
-            ch_bundles.map { _meta, bundle -> bundle }.collect().map { files -> tuple([id: 'multiqc_input_bundles'], files, [], [], [], []) }
+            ch_mirrored_bundles.map { _meta, bundle -> bundle }.collect().map { files -> tuple([id: 'multiqc_input_bundles'], files, [], [], [], []) }
         )
-        SPATIALDATA_EXPORT_BEFORE(ch_bundles)
+        SPATIALDATA_EXPORT_BEFORE(ch_mirrored_bundles)
         SEGTRAQ_QC_BEFORE(SPATIALDATA_EXPORT_BEFORE.out.zarr)
     }
 
-    RESEGMENT2BUNDLE(ch_transcripts, ch_bundles)
-
+    RESEGMENT2BUNDLE(ch_transcripts, ch_mirrored_bundles)
     def run_spatialdata_export_after = params.run_qc || !params.segmentation_only || params.export_spatialdata
     if (run_spatialdata_export_after) {
         SPATIALDATA_EXPORT_AFTER(RESEGMENT2BUNDLE.out.resegmented_bundles)
