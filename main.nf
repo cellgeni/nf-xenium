@@ -23,10 +23,10 @@ workflow {
     LOCALMIRROR(ch_bundles)
     ch_mirrored_bundles = LOCALMIRROR.out.mirrored
 
-    def ch_transcripts = ch_mirrored_bundles.map { line ->
+    def ch_transcripts = ch_mirrored_bundles.map { meta, bundle ->
         [
-            ["id": line.id],
-            file(line.xenium_exp + params.default_transcript_file_name, checkIfExists: true),
+            ["id": meta.id],
+            file(bundle + "/" + params.default_transcript_file_name, checkIfExists: true),
         ]
     }
     if (params.run_qc) {
