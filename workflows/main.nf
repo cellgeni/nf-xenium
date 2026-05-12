@@ -64,13 +64,9 @@ workflow RESEGMENT2BUNDLE {
     def tiled_method = params.segmentation_method?.toLowerCase() == "baysor_run"
       ? params.baysor_prior_method?.toUpperCase()
       : params.segmentation_method?.toUpperCase()
-    def ch_images = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
-      .map { line ->
-        [
-          ["id": line.id],
-          file(line.xenium_exp + params.default_image_file_path, checkIfExists: true),
-        ]
-      }
+    def ch_images = ch_bundles.map { meta, bundle ->
+      [["id": meta.id], file(bundle + "/" + params.default_image_file_path, checkIfExists: true)]
+    }
     TILED_SEGMENTATION(ch_images, tiled_method)
     if (params.segmentation_method?.toLowerCase() == "baysor_run") {
       def ch_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
@@ -183,8 +179,7 @@ workflow INTEGRATE_ANALYSIS_OMERO {
 
     // Build the exact 4-tuple the process expects:
     // (meta, original_dataset_path, analysis_path, sample_name)
-    ch_current_dataset.map { m, orig, sname -> tuple(m, orig, analysis_path, sname) }
-      | XENIUM_INTEGRATE
+    ch_current_dataset.map { m, orig, sname -> tuple(m, orig, analysis_path, sname) } | XENIUM_INTEGRATE
 
     // Update "current dataset pointer" to the new integrated output
     if ((params.output_type ?: 'h5ad') == 'spatialdata') {
