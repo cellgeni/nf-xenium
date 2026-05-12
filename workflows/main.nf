@@ -65,7 +65,7 @@ workflow RESEGMENT2BUNDLE {
       ? params.baysor_prior_method?.toUpperCase()
       : params.segmentation_method?.toUpperCase()
     def ch_images = ch_bundles.map { meta, bundle ->
-      [["id": meta.id], file(bundle + "/" + params.default_image_file_path, checkIfExists: true)]
+      [["id": meta.id], file("${bundle}/${params.default_image_file_path}", checkIfExists: true)]
     }
     TILED_SEGMENTATION(ch_images, tiled_method)
     if (params.segmentation_method?.toLowerCase() == "baysor_run") {

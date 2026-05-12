@@ -26,7 +26,7 @@ workflow {
     def ch_transcripts = ch_mirrored_bundles.map { meta, bundle ->
         [
             ["id": meta.id],
-            file(bundle + "/" + params.default_transcript_file_name, checkIfExists: true),
+            file("${bundle}/${params.default_transcript_file_name}", checkIfExists: true),
         ]
     }
     if (params.run_qc) {
