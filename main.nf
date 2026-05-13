@@ -20,10 +20,16 @@ workflow {
                 file(line.xenium_exp, checkIfExists: true),
             ]
         }
-    LOCALMIRROR(ch_bundles)
-    ch_mirrored_bundles = LOCALMIRROR.out.mirrored
+    if (params.localmirror) {
+        LOCALMIRROR(ch_bundles)
+        ch_checked_bundles = LOCALMIRROR.out.mirrored
+    }
+    else {
+        ch_checked_bundles = ch_bundles
+    }
 
-    def ch_transcripts = ch_mirrored_bundles.map { meta, bundle ->
+
+    def ch_transcripts = ch_checked_bundles.map { meta, bundle ->
         [
             ["id": meta.id],
             file("${bundle}/${params.default_transcript_file_name}", checkIfExists: true),
@@ -32,13 +38,13 @@ workflow {
     if (params.run_qc) {
         log.info("Running QC steps before and after resegmentation.")
         MULTIQC_INPUT_BUNDLES(
-            ch_mirrored_bundles.map { _meta, bundle -> bundle }.collect().map { files -> tuple([id: 'multiqc_input_bundles'], files, [], [], [], []) }
+            ch_checked_bundles.map { _meta, bundle -> bundle }.collect().map { files -> tuple([id: 'multiqc_input_bundles'], files, [], [], [], []) }
         )
-        SPATIALDATA_EXPORT_BEFORE(ch_mirrored_bundles)
+        SPATIALDATA_EXPORT_BEFORE(ch_checked_bundles)
         SEGTRAQ_QC_BEFORE(SPATIALDATA_EXPORT_BEFORE.out.zarr)
     }
 
-    RESEGMENT2BUNDLE(ch_transcripts, ch_mirrored_bundles)
+    RESEGMENT2BUNDLE(ch_transcripts, ch_checked_bundles)
     def run_spatialdata_export_after = params.run_qc || !params.segmentation_only || params.export_spatialdata
     if (run_spatialdata_export_after) {
         SPATIALDATA_EXPORT_AFTER(RESEGMENT2BUNDLE.out.resegmented_bundles)
