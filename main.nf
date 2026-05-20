@@ -10,19 +10,21 @@ include { MULTIQC as MULTIQC_AFTER_XR } from './modules/nf-core/multiqc/main'
 include { SEGTRAQ_QC as SEGTRAQ_QC_BEFORE } from './subworkflows/sanger-cellgeni/segtraq_qc/main'
 include { SEGTRAQ_QC as SEGTRAQ_QC_AFTER } from './subworkflows/sanger-cellgeni/segtraq_qc/main'
 include { SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_BEFORE ; SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_AFTER } from './modules/sanger-cellgeni/spatialdata/export/main'
-include { LOCALMIRROR } from './modules/sanger-cellgeni/localmirror/main'
+include { MIRRORXENIUM } from './modules/local/mirrorxenium/main'
+
 
 workflow {
     def ch_bundles = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
+            def xenium_exp = file(line.xenium_exp, checkIfExists: true)
             [
-                ["id": line.id],
-                file(line.xenium_exp, checkIfExists: true),
+                ["id": xenium_exp.getBaseName()],
+                xenium_exp,
             ]
         }
     if (params.localmirror) {
-        LOCALMIRROR(ch_bundles)
-        ch_checked_bundles = LOCALMIRROR.out.mirrored
+        MIRRORXENIUM(ch_bundles)
+        ch_checked_bundles = MIRRORXENIUM.out.mirrored
     }
     else {
         ch_checked_bundles = ch_bundles
@@ -131,9 +133,10 @@ workflow RUN_TERRA {
 workflow RUN_SEGGER_PREDICT {
     def ch_bundles = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep ? params.manifest_sep : ","))
         .map { line ->
+            def xenium_exp = file(line.xenium_exp, checkIfExists: true)
             [
-                ["id": line.id],
-                file(line.xenium_exp, checkIfExists: true),
+                ["id": xenium_exp.getBaseName()],
+                xenium_exp,
             ]
         }
     SEGGER_PREDICT(ch_bundles)
