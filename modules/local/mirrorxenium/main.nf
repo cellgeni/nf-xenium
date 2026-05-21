@@ -27,7 +27,10 @@ process MIRRORXENIUM {
     }
 
     copy_required "${xenium_dir}/transcripts.parquet" "mirrored/${mirror_name}/transcripts.parquet"
-    copy_required "${xenium_dir}/transcripts.zarr.zip" "mirrored/${mirror_name}/transcripts.zarr.zip"
+    #copy_required "${xenium_dir}/transcripts.zarr.zip" "mirrored/${mirror_name}/transcripts.zarr.zip"
+    copy_required "${xenium_dir}/cells.zarr.zip" "mirrored/${mirror_name}/cells.zarr.zip"
+    copy_required "${xenium_dir}/analysis.zarr.zip" "mirrored/${mirror_name}/analysis.zarr.zip"
+    copy_required "${xenium_dir}/experiment.xenium" "mirrored/${mirror_name}/experiment.xenium"
 
     # don't copy the 3D stack for now since it's not needed for downstream analysis and can be very large
     #copy_required "${xenium_dir}/morphology.ome.tif" "mirrored/${mirror_name}/morphology.ome.tif"
@@ -44,7 +47,10 @@ process MIRRORXENIUM {
     mkdir -p "mirrored/${mirror_name}/morphology_focus"
     touch "mirrored/${mirror_name}/transcripts.parquet"
     touch "mirrored/${mirror_name}/transcripts.zarr.zip"
+    touch "mirrored/${mirror_name}/cells.zarr.zip"
+    touch "mirrored/${mirror_name}/analysis.zarr.zip"
     touch "mirrored/${mirror_name}/morphology.ome.tif"
     touch "mirrored/${mirror_name}/morphology_focus/ch0000_dapi.ome.tif"
+    touch "mirrored/${mirror_name}/experiment.xenium"
     """
 }
