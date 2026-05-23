@@ -2,10 +2,10 @@ process MIRRORXENIUM {
     label 'process_single'
 
     input:
-    path xenium_dir
+    tuple val(meta), path(xenium_dir)
 
     output:
-    path ("mirrored/${mirror_name}"), emit: mirrored
+    tuple val(meta), path("mirrored/${mirror_name}"), emit: mirrored
 
     when:
     task.ext.when == null || task.ext.when
