@@ -11,6 +11,9 @@ import numpy as np
 from csbdeep.utils import normalize
 from shapely.geometry import Polygon, mapping
 from stardist.models import StarDist2D
+import uuid
+
+DETERMINISTIC_FEATURE_NAMESPACE = uuid.UUID("df0c588a-4c4b-5f72-80be-f39cc4d4ba6e")
 
 
 logging.basicConfig(level="INFO", format="[%(asctime)s][%(levelname)s] %(message)s")
@@ -136,9 +139,13 @@ def segment(
             features.append(
                 {
                     "type": "Feature",
-                    "properties": {"object_id": object_id},
+                    "properties": None,
                     "geometry": mapping(Polygon(flat_coords)),
                     "cell_id": object_id,
+                    "id": str(uuid.uuid5(
+                        DETERMINISTIC_FEATURE_NAMESPACE,
+                        f"{object_id}:{flat_coords}",
+                    )),
                 }
             )
     else:
