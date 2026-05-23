@@ -1,16 +1,16 @@
-include { RESEGMENT2BUNDLE } from './workflows/main.nf'
+include { RESEGMENTATION } from './workflows/main.nf'
 include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
 include { TERRA } from './subworkflows/sanger-cellgeni/terra/main'
 include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
 include { INTEGRATE_ANALYSIS_OMERO } from './workflows/main.nf'
 include { SEGGER_PREDICT } from './subworkflows/sanger-cellgeni/segger_predict/main'
 include { TANGRAM } from './workflows/tangram.nf'
-include { MULTIQC as MULTIQC_INPUT_BUNDLES } from './modules/nf-core/multiqc/main'
-include { MULTIQC as MULTIQC_AFTER_XR } from './modules/nf-core/multiqc/main'
-include { SEGTRAQ_QC as SEGTRAQ_QC_BEFORE } from './subworkflows/sanger-cellgeni/segtraq_qc/main'
-include { SEGTRAQ_QC as SEGTRAQ_QC_AFTER } from './subworkflows/sanger-cellgeni/segtraq_qc/main'
-include { SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_BEFORE ; SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_AFTER } from './modules/sanger-cellgeni/spatialdata/export/main'
+include { XENIUMRANGER_IMPORT_SEGMENTATION } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
+include { SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_AFTER_STANDALONE } from './modules/sanger-cellgeni/spatialdata/export/main'
+include { QC_BEFORE_RESEG ; QC_AFTER_RESEG } from './workflows/qc.nf'
 include { MIRRORXENIUM } from './modules/local/mirrorxenium/main'
+
+params.segmentation_methods = params.containsKey('segmentation_methods') && params.segmentation_methods ? params.segmentation_methods : (params.containsKey('segmentation_method') && params.segmentation_method ? params.segmentation_method : "proseg")
 
 
 workflow {
@@ -22,7 +22,7 @@ workflow {
                 xenium_exp,
             ]
         }
-    if (params.localmirror) {
+    if (params.mirror) {
         MIRRORXENIUM(ch_bundles)
         ch_checked_bundles = MIRRORXENIUM.out.mirrored
     }
@@ -37,33 +37,72 @@ workflow {
             file("${bundle}/${params.default_transcript_file_name}", checkIfExists: true),
         ]
     }
+
+    def valid_segmentation_methods = ["segger", "proseg", "baysor_segfree", "cellpose", "stardist", "instanseg", "baysor_run"]
+    def segmentation_methods = params.segmentation_methods instanceof List
+        ? params.segmentation_methods
+        : "${params.segmentation_methods}".split(',')
+    segmentation_methods = segmentation_methods
+        .collect { method -> "${method}".trim().toLowerCase() }
+        .findAll { method -> method }
+        .unique()
+
+    if (!segmentation_methods) {
+        error("No segmentation methods were provided via --segmentation_methods.")
+    }
+    def invalid_segmentation_methods = segmentation_methods.findAll { method -> !(method in valid_segmentation_methods) }
+    if (invalid_segmentation_methods) {
+        error("Segmentation method(s) '${invalid_segmentation_methods.join(', ')}' not recognised. Please choose one or more of: ${valid_segmentation_methods.join(', ')}.")
+    }
+    def segmentation_methods_label = segmentation_methods.join('_')
+    def ch_segmentation_methods = channel.fromList(segmentation_methods)
+
     if (params.run_qc) {
         log.info("Running QC steps before and after resegmentation.")
-        MULTIQC_INPUT_BUNDLES(
-            ch_checked_bundles.map { _meta, bundle -> bundle }.collect().map { files -> tuple([id: 'multiqc_input_bundles'], files, [], [], [], []) }
-        )
-        SPATIALDATA_EXPORT_BEFORE(ch_checked_bundles)
-        SEGTRAQ_QC_BEFORE(SPATIALDATA_EXPORT_BEFORE.out.zarr)
+        QC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label)
     }
 
-    RESEGMENT2BUNDLE(ch_transcripts, ch_checked_bundles)
+    RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_segmentation_methods)
+
+    def ch_original_method_bundles = ch_segmentation_methods
+        .combine(ch_bundles)
+        .map { method, meta, bundle ->
+            def method_slug = "${method}".trim().toLowerCase()
+            tuple(meta + [id: "${meta.id}_${method_slug}", segmentation_method: method_slug], bundle)
+        }
+
+    def ch_for_xenium_ranger = ch_original_method_bundles
+        .combine(RESEGMENTATION.out.segmentation_result, by: 0)
+        .map { meta, bundle, seg_file ->
+            tuple(
+                meta,
+                file(bundle, checkIfExists: true),
+                params.transcript_assignment,
+                params.viz_polygons,
+                [],
+                file(seg_file, checkIfExists: true),
+                params.coordinate_transform,
+                params.units ?: (meta.segmentation_method in ["proseg", "segger"] ? "microns" : "pixels"),
+            )
+        }
+    XENIUMRANGER_IMPORT_SEGMENTATION(ch_for_xenium_ranger)
+    def ch_resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
+
     def run_spatialdata_export_after = params.run_qc || !params.segmentation_only || params.export_spatialdata
-    if (run_spatialdata_export_after) {
-        SPATIALDATA_EXPORT_AFTER(RESEGMENT2BUNDLE.out.resegmented_bundles)
+    if (params.run_qc) {
+        QC_AFTER_RESEG(ch_resegmented_bundles)
+        ch_spatialdata_after_anndata_zarr = QC_AFTER_RESEG.out.anndata_zarr
+    }
+    else if (run_spatialdata_export_after) {
+        SPATIALDATA_EXPORT_AFTER_STANDALONE(ch_resegmented_bundles)
+        ch_spatialdata_after_anndata_zarr = SPATIALDATA_EXPORT_AFTER_STANDALONE.out.anndata_zarr
     }
     else {
         log.info("Skipping SPATIALDATA_EXPORT_AFTER because it is not required by QC, TERRA, or --export_spatialdata.")
     }
 
-    if (params.run_qc) {
-        MULTIQC_AFTER_XR(
-            RESEGMENT2BUNDLE.out.resegmented_bundles.map { _meta, out -> out }.collect().map { files -> tuple([id: 'multiqc_after_xr'], files, [], [], [], []) }
-        )
-        SEGTRAQ_QC_AFTER(SPATIALDATA_EXPORT_AFTER.out.zarr)
-    }
-
     if (!params.segmentation_only) {
-        TERRA(SPATIALDATA_EXPORT_AFTER.out.anndata_zarr)
+        TERRA(ch_spatialdata_after_anndata_zarr)
     }
     else {
         log.info("Skipping TERRA because --segmentation_only is set.")
