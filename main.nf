@@ -1,4 +1,4 @@
-include { RESEGMENTATION } from './workflows/main.nf'
+include { RESEGMENTATION ; RESEGMENTATION as NUCLEI_RESEGMENTATION } from './workflows/main.nf'
 include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
 include { TERRA } from './subworkflows/sanger-cellgeni/terra/main'
 include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
@@ -11,6 +11,7 @@ include { QC_BEFORE_RESEG ; QC_AFTER_RESEG } from './workflows/qc.nf'
 include { MIRRORXENIUM } from './modules/local/mirrorxenium/main'
 
 params.segmentation_methods = params.containsKey('segmentation_methods') && params.segmentation_methods ? params.segmentation_methods : (params.containsKey('segmentation_method') && params.segmentation_method ? params.segmentation_method : "proseg")
+params.nuclei_segmentation_method = params.containsKey('nuclei_segmentation_method') && params.nuclei_segmentation_method ? params.nuclei_segmentation_method : "none"
 
 
 workflow {
@@ -18,7 +19,7 @@ workflow {
         .map { line ->
             def xenium_exp = file(line.xenium_exp, checkIfExists: true)
             [
-                ["id": xenium_exp.getBaseName()],
+                ["id": xenium_exp.getBaseName(), "sample_id": xenium_exp.getBaseName()],
                 xenium_exp,
             ]
         }
@@ -33,7 +34,7 @@ workflow {
 
     def ch_transcripts = ch_checked_bundles.map { meta, bundle ->
         [
-            ["id": meta.id],
+            ["id": meta.id, "sample_id": meta.sample_id ?: meta.id],
             file("${bundle}/${params.default_transcript_file_name}", checkIfExists: true),
         ]
     }
@@ -54,8 +55,14 @@ workflow {
     if (invalid_segmentation_methods) {
         error("Segmentation method(s) '${invalid_segmentation_methods.join(', ')}' not recognised. Please choose one or more of: ${valid_segmentation_methods.join(', ')}.")
     }
+    def valid_nuclei_segmentation_methods = ["none", "cellpose", "stardist"]
+    def nuclei_segmentation_method = "${params.nuclei_segmentation_method}".trim().toLowerCase()
+    if (!(nuclei_segmentation_method in valid_nuclei_segmentation_methods)) {
+        error("Nuclei segmentation method '${nuclei_segmentation_method}' not recognised. Please choose one of: ${valid_nuclei_segmentation_methods.join(', ')}.")
+    }
     def segmentation_methods_label = segmentation_methods.join('_')
     def ch_segmentation_methods = channel.fromList(segmentation_methods)
+    def run_nuclei_resegmentation = nuclei_segmentation_method != "none"
 
     if (params.run_qc) {
         log.info("Running QC steps before and after resegmentation.")
@@ -63,6 +70,13 @@ workflow {
     }
 
     RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_segmentation_methods)
+
+    def ch_nuclei_segmentation = channel.empty()
+    if (run_nuclei_resegmentation) {
+        NUCLEI_RESEGMENTATION(ch_transcripts, ch_checked_bundles, channel.value(nuclei_segmentation_method))
+        ch_nuclei_segmentation = NUCLEI_RESEGMENTATION.out.segmentation_result
+            .map { meta, nuclei_file -> tuple(meta.sample_id ?: meta.id, file(nuclei_file, checkIfExists: true)) }
+    }
 
     def ch_original_method_bundles = ch_segmentation_methods
         .combine(ch_bundles)
@@ -74,12 +88,30 @@ workflow {
     def ch_for_xenium_ranger = ch_original_method_bundles
         .combine(RESEGMENTATION.out.segmentation_result, by: 0)
         .map { meta, bundle, seg_file ->
+            tuple(meta.sample_id ?: meta.id, meta, bundle, seg_file)
+        }
+
+    if (run_nuclei_resegmentation) {
+        ch_for_xenium_ranger = ch_for_xenium_ranger
+            .combine(ch_nuclei_segmentation, by: 0)
+            .map { sample_id, meta, bundle, seg_file, nuclei_file ->
+                tuple(meta, bundle, nuclei_file, seg_file)
+            }
+    }
+    else {
+        ch_for_xenium_ranger = ch_for_xenium_ranger.map { sample_id, meta, bundle, seg_file ->
+            tuple(meta, bundle, [], seg_file)
+        }
+    }
+
+    ch_for_xenium_ranger = ch_for_xenium_ranger
+        .map { meta, bundle, nuclei_file, seg_file ->
             tuple(
                 meta,
                 file(bundle, checkIfExists: true),
                 params.transcript_assignment,
                 params.viz_polygons,
-                [],
+                nuclei_file,
                 file(seg_file, checkIfExists: true),
                 params.coordinate_transform,
                 params.units ?: (meta.segmentation_method in ["proseg", "segger"] ? "microns" : "pixels"),
