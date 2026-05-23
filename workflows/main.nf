@@ -1,7 +1,11 @@
-include { XENIUMRANGER_IMPORT_SEGMENTATION } from '../modules/nf-core/xeniumranger/import-segmentation/main.nf'
 include { SEGGER_CREATE_TRAIN_PREDICT } from '../subworkflows/local/segger_create_train_predict'
 include { NICHECOMPASS } from '../subworkflows/sanger-cellgeni/nichecompass/main'
-include { TILED_SEGMENTATION } from '../subworkflows/sanger-cellgeni/tiled_segmentation/main'
+include {
+  TILED_SEGMENTATION as TILED_SEGMENTATION_CELLPOSE ;
+  TILED_SEGMENTATION as TILED_SEGMENTATION_STARDIST ;
+  TILED_SEGMENTATION as TILED_SEGMENTATION_INSTANSEG ;
+  TILED_SEGMENTATION as TILED_SEGMENTATION_BAYSOR_RUN
+} from '../subworkflows/sanger-cellgeni/tiled_segmentation/main'
 include { PROSEG_PRESET_PROSEG2BAYSOR } from '../subworkflows/local/proseg_subprocess.nf'
 include { TERRA } from '../subworkflows/sanger-cellgeni/terra/main'
 include { SEGGER_PREDICT } from '../subworkflows/sanger-cellgeni/segger_predict/main'
@@ -26,8 +30,8 @@ params.viz_polygons = []
 params.default_transcript_file_name = "transcripts.parquet"
 params.default_image_file_path = "morphology_focus/morphology_focus_0000.ome.tif"
 params.manifest_sep = ","
-params.segmentation_method = "proseg"
-params.units = params.containsKey('units') && params.units ? params.units : (params.segmentation_method?.toString()?.toLowerCase() in ["proseg", "segger"] ? "microns" : "pixels")
+params.segmentation_methods = ["proseg"]
+params.units = params.containsKey('units') && params.units ? params.units : null
 params.baysor_prior_method = "cellpose"
 params.baysor_config = []
 params.baysor_scale = 30
@@ -38,69 +42,75 @@ params.out_dir = "./results"
 params.export_spatialdata = false
 
 
-workflow RESEGMENT2BUNDLE {
+workflow RESEGMENTATION {
   take:
   ch_transcripts
   ch_bundles
+  methods
 
   main:
-  def segmentation_result
-  if (params.segmentation_method?.toLowerCase() == "segger") {
-    SEGGER_PREDICT(ch_bundles)
-    segmentation_result = SEGGER_PREDICT.out.geojson
-  }
-  else if (params.segmentation_method?.toLowerCase() == "proseg") {
-    PROSEG_PRESET_PROSEG2BAYSOR(ch_bundles, ch_transcripts)
-    segmentation_result = PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons
-  }
-  else if (params.segmentation_method?.toLowerCase() == "baysor_segfree") {
-    def ch_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
-    BAYSOR_RUN_SEGFREE(ch_transcripts, [], ch_config, params.baysor_scale ?: 30)
-    segmentation_result = BAYSOR_RUN_SEGFREE.out.segmentation
-  }
-  else if (params.segmentation_method?.toLowerCase() in ["cellpose", "stardist", "instanseg", "baysor_run"]) {
-    // for standalone image-based methods the tiled method is the segmentation_method itself;
-    // for baysor_run it is params.baysor_prior_method, and the tiled output is passed to baysor
-    def tiled_method = params.segmentation_method?.toLowerCase() == "baysor_run"
-      ? params.baysor_prior_method?.toUpperCase()
-      : params.segmentation_method?.toUpperCase()
-    def ch_images = ch_bundles.map { meta, bundle ->
-      [["id": meta.id], file("${bundle}/${params.default_image_file_path}", checkIfExists: true)]
+  def ch_method_bundles = methods
+    .combine(ch_bundles)
+    .map { method, meta, bundle ->
+      def method_slug = "${method}".trim().toLowerCase()
+      tuple(meta + [id: "${meta.id}_${method_slug}", segmentation_method: method_slug], bundle)
     }
-    TILED_SEGMENTATION(ch_images, tiled_method)
-    if (params.segmentation_method?.toLowerCase() == "baysor_run") {
-      def ch_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
-      RASTERIO_RASTERIZE(TILED_SEGMENTATION.out.geojson.combine(ch_images, by: 0))
-      def ch_label_image = RASTERIO_RASTERIZE.out.label_image.map { _meta, label_img -> label_img }
-      BAYSOR_RUN_WITH_PRIOR(ch_transcripts, ch_label_image, ch_config, params.baysor_scale ?: 30)
-      segmentation_result = BAYSOR_RUN_WITH_PRIOR.out.polygons2d
+
+  def ch_method_transcripts = methods
+    .combine(ch_transcripts)
+    .map { method, meta, transcripts ->
+      def method_slug = "${method}".trim().toLowerCase()
+      tuple(meta + [id: "${meta.id}_${method_slug}", segmentation_method: method_slug], transcripts)
     }
-    else {
-      segmentation_result = TILED_SEGMENTATION.out.geojson
-    }
-  }
-  else {
-    error("Segmentation method '${params.segmentation_method}' not recognised. Please choose one of: 'segger', 'proseg', 'cellpose', 'stardist', 'instanseg', 'baysor_segfree', or 'baysor_run'.")
-  }
-  for_xenium_ranger = ch_bundles
-    .combine(segmentation_result, by: 0)
-    .map { meta, bundle, seg_file ->
-      [
-        meta,
-        file(bundle, checkIfExists: true),
-        params.transcript_assignment,
-        params.viz_polygons,
-        [],
-        file(seg_file, checkIfExists: true),
-        params.coordinate_transform,
-        params.units,
-      ]
-    }
-  XENIUMRANGER_IMPORT_SEGMENTATION(for_xenium_ranger)
-  resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
+
+  def ch_segger_bundles = ch_method_bundles.filter { meta, bundle -> meta.segmentation_method == "segger" }
+  SEGGER_PREDICT(ch_segger_bundles)
+
+  def ch_proseg_bundles = ch_method_bundles.filter { meta, bundle -> meta.segmentation_method == "proseg" }
+  def ch_proseg_transcripts = ch_method_transcripts.filter { meta, transcripts -> meta.segmentation_method == "proseg" }
+  PROSEG_PRESET_PROSEG2BAYSOR(ch_proseg_bundles, ch_proseg_transcripts)
+
+  def ch_baysor_segfree_transcripts = ch_method_transcripts.filter { meta, transcripts -> meta.segmentation_method == "baysor_segfree" }
+  def ch_baysor_segfree_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
+  BAYSOR_RUN_SEGFREE(ch_baysor_segfree_transcripts, [], ch_baysor_segfree_config, params.baysor_scale ?: 30)
+
+  def ch_cellpose_images = ch_method_bundles
+    .filter { meta, bundle -> meta.segmentation_method == "cellpose" }
+    .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
+  TILED_SEGMENTATION_CELLPOSE(ch_cellpose_images, "CELLPOSE")
+
+  def ch_stardist_images = ch_method_bundles
+    .filter { meta, bundle -> meta.segmentation_method == "stardist" }
+    .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
+  TILED_SEGMENTATION_STARDIST(ch_stardist_images, "STARDIST")
+
+  def ch_instanseg_images = ch_method_bundles
+    .filter { meta, bundle -> meta.segmentation_method == "instanseg" }
+    .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
+  TILED_SEGMENTATION_INSTANSEG(ch_instanseg_images, "INSTANSEG")
+
+  def ch_baysor_run_images = ch_method_bundles
+    .filter { meta, bundle -> meta.segmentation_method == "baysor_run" }
+    .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
+  def ch_baysor_run_transcripts = ch_method_transcripts.filter { meta, transcripts -> meta.segmentation_method == "baysor_run" }
+  def baysor_run_tiled_method = params.baysor_prior_method?.toUpperCase()
+  TILED_SEGMENTATION_BAYSOR_RUN(ch_baysor_run_images, baysor_run_tiled_method)
+  RASTERIO_RASTERIZE(TILED_SEGMENTATION_BAYSOR_RUN.out.geojson.combine(ch_baysor_run_images, by: 0))
+  def ch_baysor_run_label_image = RASTERIO_RASTERIZE.out.label_image.map { _meta, label_img -> label_img }
+  def ch_baysor_run_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
+  BAYSOR_RUN_WITH_PRIOR(ch_baysor_run_transcripts, ch_baysor_run_label_image, ch_baysor_run_config, params.baysor_scale ?: 30)
+
+  segmentation_result = channel.empty()
+    .mix(SEGGER_PREDICT.out.geojson)
+    .mix(PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons)
+    .mix(BAYSOR_RUN_SEGFREE.out.segmentation)
+    .mix(TILED_SEGMENTATION_CELLPOSE.out.geojson)
+    .mix(TILED_SEGMENTATION_STARDIST.out.geojson)
+    .mix(TILED_SEGMENTATION_INSTANSEG.out.geojson)
+    .mix(BAYSOR_RUN_WITH_PRIOR.out.polygons2d)
 
   emit:
-  resegmented_bundles = resegmented_bundles // channel: [ val(meta), [ re-segmented bundles ] ] 
+  segmentation_result = segmentation_result // channel: [ val(meta), path(geojson) ]
 }
 
 
