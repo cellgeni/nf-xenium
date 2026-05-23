@@ -2,7 +2,6 @@ include { SEGGER_CREATE_TRAIN_PREDICT } from '../subworkflows/local/segger_creat
 include { NICHECOMPASS } from '../subworkflows/sanger-cellgeni/nichecompass/main'
 include {
   TILED_SEGMENTATION as TILED_SEGMENTATION_CELLPOSE ;
-  TILED_SEGMENTATION as TILED_SEGMENTATION_STARDIST ;
   TILED_SEGMENTATION as TILED_SEGMENTATION_INSTANSEG ;
   TILED_SEGMENTATION as TILED_SEGMENTATION_BAYSOR_RUN
 } from '../subworkflows/sanger-cellgeni/tiled_segmentation/main'
@@ -15,6 +14,7 @@ include { COPY_XENIUM_BUNDLE } from '../modules/local/copy_xenium_bundle/main'
 include { OMERO_ANNOT_XENIUM } from '../modules/local/omero_annot_xenium/main'
 include { XENIUM_INTEGRATE } from '../modules/local/integrate_analysis/main'
 include { RASTERIO_RASTERIZE } from '../modules/sanger-cellgeni/rasterio/rasterize/main'
+include { STARDIST } from '../modules/sanger-cellgeni/stardist/main'
 
 
 // Define workflow input params
@@ -82,7 +82,7 @@ workflow RESEGMENTATION {
   def ch_stardist_images = ch_method_bundles
     .filter { meta, bundle -> meta.segmentation_method == "stardist" }
     .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
-  TILED_SEGMENTATION_STARDIST(ch_stardist_images, "STARDIST")
+  STARDIST(ch_stardist_images)
 
   def ch_instanseg_images = ch_method_bundles
     .filter { meta, bundle -> meta.segmentation_method == "instanseg" }
@@ -105,7 +105,7 @@ workflow RESEGMENTATION {
     .mix(PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons)
     .mix(BAYSOR_RUN_SEGFREE.out.segmentation)
     .mix(TILED_SEGMENTATION_CELLPOSE.out.geojson)
-    .mix(TILED_SEGMENTATION_STARDIST.out.geojson)
+    .mix(STARDIST.out.geojson)
     .mix(TILED_SEGMENTATION_INSTANSEG.out.geojson)
     .mix(BAYSOR_RUN_WITH_PRIOR.out.polygons2d)
 
