@@ -133,7 +133,7 @@
           },
           "stardist": {
             "branch": "develop",
-            "git_sha": "fa753fbdec500cfb599f356fa45d53fdb4eee181",
+            "git_sha": "f527ad5b226c64005b623a33170eaa467f8326ce",
             "installed_by": ["modules"]
           }
         }
