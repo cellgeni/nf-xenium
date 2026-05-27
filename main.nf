@@ -11,7 +11,7 @@ include { QC_BEFORE_RESEG ; QC_AFTER_RESEG } from './workflows/qc.nf'
 include { MIRRORXENIUM } from './modules/local/mirrorxenium/main'
 
 params.segmentation_methods = params.containsKey('segmentation_methods') && params.segmentation_methods ? params.segmentation_methods : (params.containsKey('segmentation_method') && params.segmentation_method ? params.segmentation_method : "proseg")
-params.nuclei_segmentation_method = params.containsKey('nuclei_segmentation_method') && params.nuclei_segmentation_method ? params.nuclei_segmentation_method : "none"
+params.nuclei_segmentation_method = params.nuclei_segmentation_method ? params.nuclei_segmentation_method : "none"
 
 
 workflow {
@@ -55,11 +55,15 @@ workflow {
     if (invalid_segmentation_methods) {
         error("Segmentation method(s) '${invalid_segmentation_methods.join(', ')}' not recognised. Please choose one or more of: ${valid_segmentation_methods.join(', ')}.")
     }
+    if (params.nuclei_segmentation_method instanceof List) {
+        error("Nuclei segmentation method must be a single string, not a list. Please choose one of: none, cellpose, stardist.")
+    }
     def valid_nuclei_segmentation_methods = ["none", "cellpose", "stardist"]
-    def nuclei_segmentation_method = "${params.nuclei_segmentation_method}".trim().toLowerCase()
+    def nuclei_segmentation_method = params.nuclei_segmentation_method.toString().trim().toLowerCase()
     if (!(nuclei_segmentation_method in valid_nuclei_segmentation_methods)) {
         error("Nuclei segmentation method '${nuclei_segmentation_method}' not recognised. Please choose one of: ${valid_nuclei_segmentation_methods.join(', ')}.")
     }
+    params.nuclei_segmentation_method = nuclei_segmentation_method
     def segmentation_methods_label = segmentation_methods.join('_')
     def ch_segmentation_methods = channel.fromList(segmentation_methods)
     def run_nuclei_resegmentation = nuclei_segmentation_method != "none"
@@ -73,9 +77,9 @@ workflow {
 
     def ch_nuclei_segmentation = channel.empty()
     if (run_nuclei_resegmentation) {
-        NUCLEI_RESEGMENTATION(ch_transcripts, ch_checked_bundles, channel.value(nuclei_segmentation_method))
-        ch_nuclei_segmentation = NUCLEI_RESEGMENTATION.out.segmentation_result
-            .map { meta, nuclei_file -> tuple(meta.sample_id ?: meta.id, file(nuclei_file, checkIfExists: true)) }
+        def ch_nuclei_segmentation_method = channel.value(nuclei_segmentation_method)
+        NUCLEI_RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_nuclei_segmentation_method)
+        ch_nuclei_segmentation = NUCLEI_RESEGMENTATION.out.segmentation_result.map { meta, nuclei_file -> tuple(meta.sample_id ?: meta.id, file(nuclei_file, checkIfExists: true)) }
     }
 
     def ch_original_method_bundles = ch_segmentation_methods
@@ -104,19 +108,18 @@ workflow {
         }
     }
 
-    ch_for_xenium_ranger = ch_for_xenium_ranger
-        .map { meta, bundle, nuclei_file, seg_file ->
-            tuple(
-                meta,
-                file(bundle, checkIfExists: true),
-                params.transcript_assignment,
-                params.viz_polygons,
-                nuclei_file,
-                file(seg_file, checkIfExists: true),
-                params.coordinate_transform,
-                params.units ?: (meta.segmentation_method in ["proseg", "segger"] ? "microns" : "pixels"),
-            )
-        }
+    ch_for_xenium_ranger = ch_for_xenium_ranger.map { meta, bundle, nuclei_file, seg_file ->
+        tuple(
+            meta,
+            file(bundle, checkIfExists: true),
+            params.transcript_assignment,
+            params.viz_polygons,
+            nuclei_file,
+            file(seg_file, checkIfExists: true),
+            params.coordinate_transform,
+            params.units ?: (meta.segmentation_method in ["proseg", "segger"] ? "microns" : "pixels"),
+        )
+    }
     XENIUMRANGER_IMPORT_SEGMENTATION(ch_for_xenium_ranger)
     def ch_resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
 
