@@ -12,7 +12,7 @@ process MULTIQC {
 
     output:
     tuple val(meta), path("*.html"), emit: report
-    tuple val(meta), path("*_data"), emit: data
+    tuple val(meta), path("*_data"), emit: data, optional: true
     tuple val(meta), path("*_plots"), emit: plots, optional: true
     // MultiQC should not push its versions to the `versions` topic. Its input depends on the versions topic to be resolved thus outputting to the topic will let the pipeline hang forever
     tuple val("${task.process}"), val('multiqc'), eval('multiqc --version | sed "s/.* //g"'), emit: versions
