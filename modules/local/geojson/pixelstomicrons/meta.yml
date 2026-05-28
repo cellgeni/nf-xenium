@@ -1,0 +1,47 @@
+name: "geojson/pixelstomicrons"
+description: Scale pixel-based GeoJSON X/Y coordinates into micron coordinates using Xenium experiment metadata.
+keywords:
+  - geojson
+  - xenium
+  - pixels
+  - microns
+  - scale
+tools:
+  - "scale_geojson_pixels_to_microns.py":
+      description: Scale GeoJSON coordinates from pixels to microns using pixel size from experiment.xenium.
+      homepage: "https://www.10xgenomics.com/products/xenium-in-situ"
+      documentation: "https://www.10xgenomics.com/support/software/xenium-ranger"
+      tool_dev_url: "https://www.10xgenomics.com/support/software/xenium-ranger"
+      doi: ""
+      licence: ["MIT"]
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information.
+          e.g. [ id:'sample1' ]
+    - geojson:
+        type: file
+        description: Pixel-based input GeoJSON file.
+        pattern: "*.geojson"
+    - xenium:
+        type: file
+        description: Xenium bundle directory or experiment.xenium file containing pixel size metadata.
+        pattern: "*"
+output:
+  - geojson:
+      - - meta:
+            type: map
+            description: Groovy Map containing sample information.
+        - "*.microns.geojson":
+            type: file
+            description: GeoJSON with X/Y coordinates scaled to microns.
+            pattern: "*.microns.geojson"
+  - versions:
+      - versions:
+            type: string
+            description: Tool versions emitted by the module.
+authors:
+  - "codex"
+maintainers:
+  - "codex"

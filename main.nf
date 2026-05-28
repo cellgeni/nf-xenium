@@ -6,6 +6,7 @@ include { INTEGRATE_ANALYSIS_OMERO } from './workflows/main.nf'
 include { SEGGER_PREDICT } from './subworkflows/sanger-cellgeni/segger_predict/main'
 include { TANGRAM } from './workflows/tangram.nf'
 include { XENIUMRANGER_IMPORT_SEGMENTATION } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
+include { GEOJSON_PIXELSTOMICRONS } from './modules/local/geojson/pixelstomicrons/main.nf'
 include { SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_AFTER_STANDALONE } from './modules/sanger-cellgeni/spatialdata/export/main'
 include { QC_BEFORE_RESEG ; QC_AFTER_RESEG } from './workflows/qc.nf'
 include { MIRRORXENIUM } from './modules/local/mirrorxenium/main'
@@ -67,6 +68,8 @@ workflow {
     def segmentation_methods_label = segmentation_methods.join('_')
     def ch_segmentation_methods = channel.fromList(segmentation_methods)
     def run_nuclei_resegmentation = nuclei_segmentation_method != "none"
+    def micron_based_segmentation_methods = ["proseg", "segger"]
+    def pixel_based_nuclei_segmentation_methods = ["cellpose", "stardist", "instanseg"]
 
     if (params.run_qc) {
         log.info("Running QC steps before and after resegmentation.")
@@ -99,16 +102,47 @@ workflow {
         ch_for_xenium_ranger = ch_for_xenium_ranger
             .combine(ch_nuclei_segmentation, by: 0)
             .map { sample_id, meta, bundle, seg_file, nuclei_file ->
-                tuple(meta, bundle, nuclei_file, seg_file)
+                def cell_units = meta.segmentation_method in micron_based_segmentation_methods ? "microns" : "pixels"
+                def nuclei_units = nuclei_segmentation_method in pixel_based_nuclei_segmentation_methods ? "pixels" : "microns"
+                tuple(meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units)
             }
+
+        def ch_nuclei_pixels_to_microns_input = ch_for_xenium_ranger
+            .filter { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units -> cell_units == "microns" && nuclei_units == "pixels" }
+            .map { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units ->
+                tuple(meta, nuclei_file, file("${bundle}/experiment.xenium", checkIfExists: true))
+            }
+        def ch_nuclei_pixels_to_microns_context = ch_for_xenium_ranger
+            .filter { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units -> cell_units == "microns" && nuclei_units == "pixels" }
+            .map { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units ->
+                tuple(meta.id, meta, bundle, seg_file, cell_units)
+            }
+        def ch_matching_units = ch_for_xenium_ranger
+            .filter { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units -> !(cell_units == "microns" && nuclei_units == "pixels") }
+            .map { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units ->
+                if (cell_units != nuclei_units) {
+                    error("Unsupported mixed segmentation units for ${meta.id}: cells are ${cell_units}, nuclei are ${nuclei_units}. Add a converter before Xenium Ranger import.")
+                }
+                tuple(meta, bundle, nuclei_file, seg_file, cell_units)
+            }
+
+        GEOJSON_PIXELSTOMICRONS(ch_nuclei_pixels_to_microns_input)
+        def ch_scaled_nuclei = GEOJSON_PIXELSTOMICRONS.out.geojson.map { meta, nuclei_file -> tuple(meta.id, nuclei_file) }
+        def ch_converted_units = ch_nuclei_pixels_to_microns_context
+            .combine(ch_scaled_nuclei, by: 0)
+            .map { id, meta, bundle, seg_file, cell_units, nuclei_file ->
+                tuple(meta, bundle, nuclei_file, seg_file, cell_units)
+            }
+        ch_for_xenium_ranger = ch_matching_units.mix(ch_converted_units)
     }
     else {
         ch_for_xenium_ranger = ch_for_xenium_ranger.map { sample_id, meta, bundle, seg_file ->
-            tuple(meta, bundle, [], seg_file)
+            def cell_units = meta.segmentation_method in micron_based_segmentation_methods ? "microns" : "pixels"
+            tuple(meta, bundle, [], seg_file, cell_units)
         }
     }
 
-    ch_for_xenium_ranger = ch_for_xenium_ranger.map { meta, bundle, nuclei_file, seg_file ->
+    ch_for_xenium_ranger = ch_for_xenium_ranger.map { meta, bundle, nuclei_file, seg_file, units ->
         tuple(
             meta,
             file(bundle, checkIfExists: true),
@@ -117,7 +151,7 @@ workflow {
             nuclei_file,
             file(seg_file, checkIfExists: true),
             params.coordinate_transform,
-            params.units ?: (meta.segmentation_method in ["proseg", "segger"] ? "microns" : "pixels"),
+            params.units ?: units,
         )
     }
     XENIUMRANGER_IMPORT_SEGMENTATION(ch_for_xenium_ranger)
@@ -161,16 +195,23 @@ workflow RUN_TANGRAM {
 }
 
 workflow RUN_PALOM {
-    def image_list = channel.from(
-            file(params.manifest, checkIfExists: true).splitCsv(header: true)
-        )
-        .map { line ->
-            [
-                ["id": line.id],
-                file(line.ref_image, checkIfExists: true),
-                file(line.moving_image, checkIfExists: true),
-            ]
-        }
+    // def image_list = channel.from(
+    //         file(params.manifest, checkIfExists: true).splitCsv(header: true)
+    //     )
+    //     .map { line ->
+    //         [
+    //             ["id": line.id],
+    //             file(line.ref_image, checkIfExists: true),
+    //             file(line.moving_image, checkIfExists: true),
+    //         ]
+    //     }
+    image_list = channel.of(
+        [
+            ["id": "example"],
+            file(params.ref_image, checkIfExists: true),
+            file(params.moving_image, checkIfExists: true),
+        ]
+    )
     SPATIAL_SCRAFTPALOM(image_list)
 }
 
