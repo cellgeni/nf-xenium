@@ -1,0 +1,77 @@
+nextflow_process {
+
+    name "Test Process GEOJSON_PIXELSTOMICRONS"
+    script "../main.nf"
+    process "GEOJSON_PIXELSTOMICRONS"
+
+    tag "modules"
+    tag "modules_local"
+    tag "geojson"
+    tag "geojson/pixelstomicrons"
+
+    test("scale geojson using xenium bundle") {
+
+        when {
+            process {
+                """
+                def geojson_file = file("nuclei.geojson")
+                geojson_file.text = '{"type":"FeatureCollection","bbox":[0,0,20,40],"features":[{"type":"Feature","id":"nucleus-1","properties":{"name":"nucleus-1"},"geometry":{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,20],[0,20],[0,0]]]}}]}'
+
+                def bundle = file("xenium_bundle")
+                bundle.mkdirs()
+                file("xenium_bundle/experiment.xenium").text = '{"pixel_size_um":0.5}'
+
+                input[0] = [
+                    [ id: 'test' ],
+                    geojson_file,
+                    bundle
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                {
+                    def output = process.out.geojson[0][1]
+                    def json = new groovy.json.JsonSlurper().parse(new File(output.toString()))
+                    assert json.bbox == [0.0, 0.0, 10.0, 20.0]
+                    assert json.features[0].geometry.coordinates[0][1] == [5.0, 0.0]
+                    assert json.features[0].geometry.coordinates[0][2] == [5.0, 10.0]
+                },
+                { assert process.out.versions[0] == 'scale_geojson_pixels_to_microns.py\t1.0.0' }
+            )
+        }
+    }
+
+    test("scale geojson using experiment file - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                def geojson_file = file("nuclei.geojson")
+                geojson_file.text = '{"type":"FeatureCollection","features":[]}'
+
+                def experiment = file("experiment.xenium")
+                experiment.text = '{"pixel_size_um":0.5}'
+
+                input[0] = [
+                    [ id: 'test' ],
+                    geojson_file,
+                    experiment
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert process.out.geojson[0][1].toString().endsWith('test.microns.geojson') }
+            )
+        }
+    }
+}

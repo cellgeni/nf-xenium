@@ -106,7 +106,7 @@ nextflow run main.nf \
 | `--segmentation_only` | `true` | Skip TERRA when true. |
 | `--run_qc` | `false` | Run pre- and post-resegmentation QC. |
 | `--export_spatialdata` | `false` | Export SpatialData after Xenium Ranger import. |
-| `--units` | `microns` | Units passed to Xenium Ranger import segmentation. |
+| `--units` | inferred | Units passed to Xenium Ranger import segmentation. Override only when all imported segmentation files use the same explicit unit. |
 
 ## Additional Entry Points
 
