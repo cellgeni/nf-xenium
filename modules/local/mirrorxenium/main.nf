@@ -31,6 +31,10 @@ process MIRRORXENIUM {
     copy_required "${xenium_dir}/cells.zarr.zip" "mirrored/${mirror_name}/cells.zarr.zip"
     copy_required "${xenium_dir}/analysis.zarr.zip" "mirrored/${mirror_name}/analysis.zarr.zip"
     copy_required "${xenium_dir}/experiment.xenium" "mirrored/${mirror_name}/experiment.xenium"
+    copy_required "${xenium_dir}/cell_feature_matrix.h5" "mirrored/${mirror_name}/cell_feature_matrix.h5"
+    copy_required "${xenium_dir}/cells.parquet" "mirrored/${mirror_name}/cells.parquet"
+    copy_required "${xenium_dir}/nucleus_boundaries.parquet" "mirrored/${mirror_name}/nucleus_boundaries.parquet"
+    copy_required "${xenium_dir}/cell_boundaries.parquet" "mirrored/${mirror_name}/cell_boundaries.parquet"
 
     # don't copy the 3D stack for now since it's not needed for downstream analysis and can be very large
     #copy_required "${xenium_dir}/morphology.ome.tif" "mirrored/${mirror_name}/morphology.ome.tif"
