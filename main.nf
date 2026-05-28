@@ -1,117 +1,217 @@
+include { RESEGMENTATION ; RESEGMENTATION as NUCLEI_RESEGMENTATION } from './workflows/main.nf'
+include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
+include { TERRA } from './subworkflows/sanger-cellgeni/terra/main'
+include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
+include { INTEGRATE_ANALYSIS_OMERO } from './workflows/main.nf'
+include { SEGGER_PREDICT } from './subworkflows/sanger-cellgeni/segger_predict/main'
+include { TANGRAM } from './workflows/tangram.nf'
 include { XENIUMRANGER_IMPORT_SEGMENTATION } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
-include { SEGGER_CREATE_TRAIN_PREDICT } from './subworkflows/local/segger_create_train_predict'
+include { SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_AFTER_STANDALONE } from './modules/sanger-cellgeni/spatialdata/export/main'
+include { QC_BEFORE_RESEG ; QC_AFTER_RESEG } from './workflows/qc.nf'
+include { MIRRORXENIUM } from './modules/local/mirrorxenium/main'
 
-// Define workflow input params
-params.exp_list = null
-
-params.expansion_distance = 0
-params.coordinate_transform = []
-params.nuclei = []
-params.cells = []
-params.transcript_assignment = []
-params.viz_polygons = []
-params.units = null
-params.default_transcript_file_name = "transcripts.parquet"
-params.manifest_sep = ","
+params.segmentation_methods = params.containsKey('segmentation_methods') && params.segmentation_methods ? params.segmentation_methods : (params.containsKey('segmentation_method') && params.segmentation_method ? params.segmentation_method : "proseg")
+params.nuclei_segmentation_method = params.nuclei_segmentation_method ? params.nuclei_segmentation_method : "none"
 
 
 workflow {
-    ch_transcripts = channel
-        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+    def ch_bundles = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
         .map { line ->
+            def xenium_exp = file(line.xenium_exp, checkIfExists: true)
             [
-                ["id": line.id],
-                file(line.xenium_exp + params.default_transcript_file_name, checkIfExists: true),
+                ["id": xenium_exp.getBaseName(), "sample_id": xenium_exp.getBaseName()],
+                xenium_exp,
             ]
         }
+    if (params.mirror) {
+        MIRRORXENIUM(ch_bundles)
+        ch_checked_bundles = MIRRORXENIUM.out.mirrored
+    }
+    else {
+        ch_checked_bundles = ch_bundles
+    }
 
-    ch_bundles = channel
-        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
-        .map { line ->
-            [
-                ["id": line.id],
-                file(line.xenium_exp, checkIfExists: true),
-                line.scrnaseq_file ? file(line.scrnaseq_file, checkIfExists: true) : [],
-            ]
+
+    def ch_transcripts = ch_checked_bundles.map { meta, bundle ->
+        [
+            ["id": meta.id, "sample_id": meta.sample_id ?: meta.id],
+            file("${bundle}/${params.default_transcript_file_name}", checkIfExists: true),
+        ]
+    }
+
+    def valid_segmentation_methods = ["segger", "proseg", "baysor_segfree", "cellpose", "stardist", "instanseg", "baysor_run"]
+    def segmentation_methods = params.segmentation_methods instanceof List
+        ? params.segmentation_methods
+        : "${params.segmentation_methods}".split(',')
+    segmentation_methods = segmentation_methods
+        .collect { method -> "${method}".trim().toLowerCase() }
+        .findAll { method -> method }
+        .unique()
+
+    if (!segmentation_methods) {
+        error("No segmentation methods were provided via --segmentation_methods.")
+    }
+    def invalid_segmentation_methods = segmentation_methods.findAll { method -> !(method in valid_segmentation_methods) }
+    if (invalid_segmentation_methods) {
+        error("Segmentation method(s) '${invalid_segmentation_methods.join(', ')}' not recognised. Please choose one or more of: ${valid_segmentation_methods.join(', ')}.")
+    }
+    if (params.nuclei_segmentation_method instanceof List) {
+        error("Nuclei segmentation method must be a single string, not a list. Please choose one of: none, cellpose, stardist.")
+    }
+    def valid_nuclei_segmentation_methods = ["none", "cellpose", "stardist"]
+    def nuclei_segmentation_method = params.nuclei_segmentation_method.toString().trim().toLowerCase()
+    if (!(nuclei_segmentation_method in valid_nuclei_segmentation_methods)) {
+        error("Nuclei segmentation method '${nuclei_segmentation_method}' not recognised. Please choose one of: ${valid_nuclei_segmentation_methods.join(', ')}.")
+    }
+    params.nuclei_segmentation_method = nuclei_segmentation_method
+    def segmentation_methods_label = segmentation_methods.join('_')
+    def ch_segmentation_methods = channel.fromList(segmentation_methods)
+    def run_nuclei_resegmentation = nuclei_segmentation_method != "none"
+
+    if (params.run_qc) {
+        log.info("Running QC steps before and after resegmentation.")
+        QC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label)
+    }
+
+    RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_segmentation_methods)
+
+    def ch_nuclei_segmentation = channel.empty()
+    if (run_nuclei_resegmentation) {
+        def ch_nuclei_segmentation_method = channel.value(nuclei_segmentation_method)
+        NUCLEI_RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_nuclei_segmentation_method)
+        ch_nuclei_segmentation = NUCLEI_RESEGMENTATION.out.segmentation_result.map { meta, nuclei_file -> tuple(meta.sample_id ?: meta.id, file(nuclei_file, checkIfExists: true)) }
+    }
+
+    def ch_original_method_bundles = ch_segmentation_methods
+        .combine(ch_bundles)
+        .map { method, meta, bundle ->
+            def method_slug = "${method}".trim().toLowerCase()
+            tuple(meta + [id: "${meta.id}_${method_slug}", segmentation_method: method_slug], bundle)
         }
 
-    SEGGER_CREATE_TRAIN_PREDICT(ch_bundles, ch_transcripts)
-
-    for_xenium_ranger = ch_bundles
-        .combine(SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries, by: 0)
-        .map { meta, bundle, cell_boundaries ->
-            [
-                meta,
-                file(bundle, checkIfExists: true),
-                file(cell_boundaries, checkIfExists: true),
-                params.nuclei,
-                params.coordinate_transform,
-                params.transcript_assignment,
-                params.viz_polygons,
-            ]
+    def ch_for_xenium_ranger = ch_original_method_bundles
+        .combine(RESEGMENTATION.out.segmentation_result, by: 0)
+        .map { meta, bundle, seg_file ->
+            tuple(meta.sample_id ?: meta.id, meta, bundle, seg_file)
         }
 
-    // Create the input tuple for the process
-    XENIUMRANGER_IMPORT_SEGMENTATION(
-        for_xenium_ranger,
-        params.expansion_distance,
-        "microns",
-    )
+    if (run_nuclei_resegmentation) {
+        ch_for_xenium_ranger = ch_for_xenium_ranger
+            .combine(ch_nuclei_segmentation, by: 0)
+            .map { sample_id, meta, bundle, seg_file, nuclei_file ->
+                tuple(meta, bundle, nuclei_file, seg_file)
+            }
+    }
+    else {
+        ch_for_xenium_ranger = ch_for_xenium_ranger.map { sample_id, meta, bundle, seg_file ->
+            tuple(meta, bundle, [], seg_file)
+        }
+    }
+
+    ch_for_xenium_ranger = ch_for_xenium_ranger.map { meta, bundle, nuclei_file, seg_file ->
+        tuple(
+            meta,
+            file(bundle, checkIfExists: true),
+            params.transcript_assignment,
+            params.viz_polygons,
+            nuclei_file,
+            file(seg_file, checkIfExists: true),
+            params.coordinate_transform,
+            params.units ?: (meta.segmentation_method in ["proseg", "segger"] ? "microns" : "pixels"),
+        )
+    }
+    XENIUMRANGER_IMPORT_SEGMENTATION(ch_for_xenium_ranger)
+    def ch_resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
+
+    def run_spatialdata_export_after = params.run_qc || !params.segmentation_only || params.export_spatialdata
+    if (params.run_qc) {
+        QC_AFTER_RESEG(ch_resegmented_bundles)
+        ch_spatialdata_after_anndata_zarr = QC_AFTER_RESEG.out.anndata_zarr
+    }
+    else if (run_spatialdata_export_after) {
+        SPATIALDATA_EXPORT_AFTER_STANDALONE(ch_resegmented_bundles)
+        ch_spatialdata_after_anndata_zarr = SPATIALDATA_EXPORT_AFTER_STANDALONE.out.anndata_zarr
+    }
+    else {
+        log.info("Skipping SPATIALDATA_EXPORT_AFTER because it is not required by QC, TERRA, or --export_spatialdata.")
+    }
+
+    if (!params.segmentation_only) {
+        TERRA(ch_spatialdata_after_anndata_zarr)
+    }
+    else {
+        log.info("Skipping TERRA because --segmentation_only is set.")
+    }
 }
 
-workflow XeniumRanger {
+workflow RUN_INTEGRATE_ANALYSIS_OMERO {
+    // Uses single-sample params expected by INTEGRATE_ANALYSIS_OMERO:
+    // --xenium_bundle (required)
+    // --sample_name (optional)
+    // --omero_image_id (optional)
+    // --analysis_files (optional, csv/h5ad; comma-separated or repeated)
+    // --output_type (h5ad|spatialdata)
+    // --outdir (results)
 
-    meta = [id: params.id]
-    def xenium_bundle = file(params.xenium_bundle)
-
-    // Create the input tuple for the process
-    XENIUMRANGER_IMPORT_SEGMENTATION(
-        tuple(meta, xenium_bundle, params.cells, params.nuclei, params.coordinate_transform, params.transcript_assignment, params.viz_polygons),
-        channel.of(params.expansion_distance),
-        params.units,
-    )
+    INTEGRATE_ANALYSIS_OMERO()
 }
 
-workflow XeniumRanger_batch {
+workflow RUN_TANGRAM {
+    TANGRAM()
+}
 
-    ch_bundles = channel
-        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+workflow RUN_PALOM {
+    def image_list = channel.from(
+            file(params.manifest, checkIfExists: true).splitCsv(header: true)
+        )
         .map { line ->
             [
                 ["id": line.id],
-                file(line.xenium_exp, checkIfExists: true),
+                file(line.ref_image, checkIfExists: true),
+                file(line.moving_image, checkIfExists: true),
             ]
         }
+    SPATIAL_SCRAFTPALOM(image_list)
+}
 
-
-    ch_cells = channel
-        .from(file(params.exp_list, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
+workflow RUN_NICHECOMPASS {
+    def file_list = channel.from(
+            file(params.manifest, checkIfExists: true).splitCsv(header: true)
+        )
         .map { line ->
             [
                 ["id": line.id],
-                file(line.cells, checkIfExists: true),
+                file(line.anndatas, checkIfExists: true, type: 'any'),
+                params.cell_type_key,
+                params.sample_key,
+                params.counts_key,
+                params.spatial_key,
             ]
         }
+    NICHECOMPASS(file_list)
+}
 
-
-    for_xenium_ranger = ch_bundles
-        .combine(ch_cells, by: 0)
-        .map { meta, bundle, cells ->
+workflow RUN_TERRA {
+    def anndata_list = channel.from(
+            file(params.manifest, checkIfExists: true).splitCsv(header: true)
+        )
+        .map { line ->
             [
-                meta,
-                file(bundle, checkIfExists: true),
-                file(cells, checkIfExists: true),
-                params.nuclei,
-                params.coordinate_transform,
-                params.transcript_assignment,
-                params.viz_polygons,
+                ["id": line.id],
+                file(line.anndata, checkIfExists: true),
             ]
         }
+    TERRA(anndata_list)
+}
 
-    // Create the input tuple for the process
-    XENIUMRANGER_IMPORT_SEGMENTATION(
-        for_xenium_ranger,
-        params.expansion_distance,
-        params.units,
-    )
+workflow RUN_SEGGER_PREDICT {
+    def ch_bundles = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep ? params.manifest_sep : ","))
+        .map { line ->
+            def xenium_exp = file(line.xenium_exp, checkIfExists: true)
+            [
+                ["id": xenium_exp.getBaseName()],
+                xenium_exp,
+            ]
+        }
+    SEGGER_PREDICT(ch_bundles)
 }

@@ -1,0 +1,32 @@
+Changes in component 'sanger-cellgeni/spatial/nichecompasstraining'
+'modules/sanger-cellgeni/spatial/nichecompasstraining/main.nf' is unchanged
+'modules/sanger-cellgeni/spatial/nichecompasstraining/meta.yml' is unchanged
+'modules/sanger-cellgeni/spatial/nichecompasstraining/modules.config' is unchanged
+'modules/sanger-cellgeni/spatial/nichecompasstraining/tests/nextflow.config' is unchanged
+'modules/sanger-cellgeni/spatial/nichecompasstraining/tests/main.nf.test' is unchanged
+'modules/sanger-cellgeni/spatial/nichecompasstraining/tests/main.nf.test.snap' is unchanged
+Changes in 'spatial/nichecompasstraining/resources/usr/bin/nichecompass_train_sample_integration.py':
+--- modules/sanger-cellgeni/spatial/nichecompasstraining/resources/usr/bin/nichecompass_train_sample_integration.py
++++ modules/sanger-cellgeni/spatial/nichecompasstraining/resources/usr/bin/nichecompass_train_sample_integration.py
+@@ -108,7 +108,8 @@
+     cell_type_key: str = "Main_molecular_cell_type"
+ 
+     # AnnData keys
+-    counts_key: str = "counts"
++    # counts_key: str = "counts"
++    counts_key: str = None
+     adj_key: str = field(default="spatial_connectivities", init=False)
+     gp_names_key: str = "nichecompass_gp_names"
+     active_gp_names_key: str = "nichecompass_active_gp_names"
+@@ -312,7 +313,7 @@
+     g_ad.add_argument(
+         "--counts_key",
+         type=str,
+-        default="counts",
++        default=None,
+         help="layer name for counts (falls back to X).",
+     )
+     # g_ad.add_argument("--adj_key", type=str, default="spatial_connectivities", help="obsp key for spatial adjacency matrix.")
+
+'modules/sanger-cellgeni/spatial/nichecompasstraining/resources/usr/tests/test_train_argparse.py' is unchanged
+************************************************************

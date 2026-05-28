@@ -1,5 +1,4 @@
 #!/usr/bin/env nextflow
-params.imageIds = [50401, 50421]
 
 params.download = "False"
 params.local_crop = "False"
@@ -44,7 +43,9 @@ process GET_OMERO_ANNOTATIONS {
     """
     echo \${OMERO_USER}
     mkdir -p "${out_folder}"
-    python3 /usr/local/bin/pull_annot_omero.py \\
+    export PYTHONPATH="${moduleDir}"
+
+    python3 "${moduleDir}/bin/pull_annot_omero.py" \\
         --sample_name "${sample_name}" \\
         --omero_image_id ${omero_image_id} \\
         --omero_username "\${OMERO_USER}" \\
@@ -64,57 +65,41 @@ process GET_OMERO_ANNOTATIONS {
 
 
 
-workflow GET_OMERO_WORKFLOW {
+workflow OMERO_ANNOT_XENIUM {
 
-    /*
-    Assumes these params are provided externally (in nextflow.config or CLI):
-      --sample_name
-      --omero_image_id
-      --out_folder
-    Optional params:
-      --xenium_bundle_path
-      --save_images
-      --save_polygons
-      --save_csv
-      --overwrite_xenium_bundle
-      --pixelsize
-      --flipX
-      --flipY
-      --rot_angle
-    */
+  take:
+  sample_name
+  omero_image_id
+  out_folder
+  xenium_bundle_path
+  save_images
+  save_polygons
+  save_csv
+  overwrite_xenium_bundle
+  pixelsize
+  flipX
+  flipY
+  rot_angle
 
-    // Define input parameters
-    def sample_name = params.sample_name
-    def omero_image_id = params.omero_image_id
-    def out_folder = params.out_folder
+  main:
+  GET_OMERO_ANNOTATIONS(
+    sample_name,
+    omero_image_id,
+    out_folder,
+    xenium_bundle_path,
+    save_images,
+    save_polygons,
+    save_csv,
+    overwrite_xenium_bundle,
+    pixelsize,
+    flipX,
+    flipY,
+    rot_angle
+  )
 
-    def xenium_bundle_path = params.xenium_bundle_path ?: ''
-    def save_images = params.save_images ?: false
-    def save_polygons = params.save_polygons ?: true
-    def save_csv = params.save_csv ?: true
-    def overwrite_xenium_bundle = params.overwrite_xenium_bundle ?: false
-    def pixelsize = params.pixelsize ?: 0.21
-    def flipX = params.flipX ?: false
-    def flipY = params.flipY ?: false
-    def rot_angle = params.rot_angle ?: 0
-
-    // Call the process
-    GET_OMERO_ANNOTATIONS(
-        sample_name,
-        omero_image_id,
-        out_folder,
-        xenium_bundle_path,
-        save_images,
-        save_polygons,
-        save_csv,
-        overwrite_xenium_bundle,
-        pixelsize,
-        flipX,
-        flipY,
-        rot_angle,
-    )
-}
-
-workflow {
-    GET_OMERO_WORKFLOW()
+  emit:
+  json      = GET_OMERO_ANNOTATIONS.out[0]
+  csv       = GET_OMERO_ANNOTATIONS.out[1]
+  cells_csv = GET_OMERO_ANNOTATIONS.out[2]
+  png       = GET_OMERO_ANNOTATIONS.out[3]
 }

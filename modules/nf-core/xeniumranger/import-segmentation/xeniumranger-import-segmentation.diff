@@ -1,103 +1,74 @@
 Changes in component 'nf-core/xeniumranger/import-segmentation'
+'modules/nf-core/xeniumranger/import-segmentation/meta.yml' is unchanged
 Changes in 'xeniumranger/import-segmentation/main.nf':
 --- modules/nf-core/xeniumranger/import-segmentation/main.nf
 +++ modules/nf-core/xeniumranger/import-segmentation/main.nf
-@@ -1,17 +1,13 @@
+@@ -1,8 +1,8 @@
  process XENIUMRANGER_IMPORT_SEGMENTATION {
 -    tag "$meta.id"
 +    tag "${meta.id}"
      label 'process_high'
  
--    container "nf-core/xeniumranger:3.0.1"
-+    container "quay.io/nf-core/xeniumranger:3.1.1"
+-    container "nf-core/xeniumranger:4.0"
++    container "quay.io/nf-core/xeniumranger:4.0"
  
      input:
--    tuple val(meta), path(xenium_bundle)
--    val(expansion_distance)
--    path(coordinate_transform)
--    path(nuclei)
--    path(cells)
--    path(transcript_assignment)
--    path(viz_polygons)
-+    tuple val(meta), path(xenium_bundle), path(cells), path(nuclei), path(coordinate_transform), path(transcript_assignment), path(viz_polygons)
-+    val expansion_distance
-+    val units
+     tuple val(meta), path(xenium_bundle, stageAs: "bundle/"), path(transcript_assignment), path(viz_polygons), path(nuclei), path(cells), path(coordinate_transform), val(units)
+@@ -18,7 +18,7 @@
  
-     output:
-     tuple val(meta), path("**/outs/**"), emit: outs
-@@ -22,39 +18,40 @@
- 
-     script:
-     // Exit if running this module with -profile conda / -profile mamba
-+
-     if (workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1) {
--        error "XENIUMRANGER_IMPORT-SEGMENTATION module does not support Conda. Please use Docker / Singularity / Podman instead."
-+        error("XENIUMRANGER_IMPORT-SEGMENTATION module does not support Conda. Please use Docker / Singularity / Podman instead.")
-     }
-     def args = task.ext.args ?: ''
-     def prefix = task.ext.prefix ?: "${meta.id}"
- 
-     // image based segmentation options
--    def expansion_distance = expansion_distance ? "--expansion-distance=\"${expansion_distance}\"": "" // expansion distance (default - 5, range - 0 - 100)
--    def coordinate_transform = coordinate_transform ? "--coordinate-transform=\"${coordinate_transform}\"": ""
--
--    def nuclei_detection = nuclei ? "--nuclei=\"${nuclei}\"": ""
--    def cells = cells ? "--cells=\"${cells}\"": ""
-+    def coordinate_transform_str = coordinate_transform.size() == 0 ? "" : "--coordinate-transform=\"${coordinate_transform}\""
-+    def cells_str = cells.size() == 0 ? "" : "--cells=\"${cells}\""
-+    def nuclei_str = nuclei.size() == 0 ? "" : "--nuclei=\"${nuclei}\""
-+    //def nuclei = file(nuclei).empty() ?"": "--nuclei=\"${nuclei}\""
-+    //def cells = cells ? "--cells=\"${cells}\"": ""
-+    //def nuclei = nuclei ? "--nuclei=\"${nuclei}\"": ""
-+    //def nuclei = (nuclei && !cells) ? "--nuclei=\"${nuclei}\"": ""
-+    def expansion_distance_str = expansion_distance && nuclei ? "--expansion-distance=${expansion_distance}" : ""
-+    // expansion distance (default - 5, range - 0 - 100)
- 
-     // transcript based segmentation
--    def transcript_assignment = transcript_assignment ? "--transcript-assignment=\"${transcript_assignment}\"": ""
--    def viz_polygons = viz_polygons ? "--viz-polygons=\"${viz_polygons}\"":""
--
--    // shared argument
--    def units = coordinate_transform ? "--units=microns": "--units=pixels"
--
-+    def transcript_assignment_str = transcript_assignment && !nuclei && !cells ? "--transcript-assignment=\"${transcript_assignment}\"" : ""
-+    def viz_polygons_str = viz_polygons && !nuclei && !cells ? "--viz-polygons=\"${viz_polygons}\"" : ""
-     """
-     xeniumranger import-segmentation \\
-         --id="${prefix}" \\
-         --xenium-bundle="${xenium_bundle}" \\
-         --localcores=${task.cpus} \\
-         --localmem=${task.memory.toGiga()} \\
--        ${coordinate_transform} \\
--        ${nuclei_detection} \\
--        ${cells} \\
--        ${expansion_distance} \\
--        ${transcript_assignment} \\
--        ${viz_polygons} \\
--        ${units} \\
-+        --units='${units}'\\
-+        ${expansion_distance_str} \\
-+        ${coordinate_transform_str} \\
-+        ${nuclei_str} \\
-+        ${cells_str} \\
-+        ${transcript_assignment_str} \\
-+        ${viz_polygons_str} \\
-         ${args}
- 
-     cat <<-END_VERSIONS > versions.yml
-@@ -66,7 +63,7 @@
-     stub:
      // Exit if running this module with -profile conda / -profile mamba
      if (workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1) {
--        error "XENIUMRANGER_IMPORT-SEGMENTATION module does not support Conda. Please use Docker / Singularity / Podman instead."
-+        error("XENIUMRANGER_IMPORT-SEGMENTATION module does not support Conda. Please use Docker / Singularity / Podman instead.")
+-        error "XENIUMRANGER_IMPORT_SEGMENTATION module does not support Conda. Please use Docker / Singularity / Podman instead."
++        error("XENIUMRANGER_IMPORT_SEGMENTATION module does not support Conda. Please use Docker / Singularity / Podman instead.")
      }
-     def prefix = task.ext.prefix ?: "${meta.id}"
+ 
+     prefix = task.ext.prefix ?: "${meta.id}"
+@@ -27,20 +27,31 @@
+     // transcript_assignment and viz_polygons are for transcript assignment results
+     // they are mutually exclusive
+     if ((nuclei || cells) && (transcript_assignment || viz_polygons)) {
+-        error "--nuclei and --cells are for image segmentation results, which are mutually exclusive with --transcript-assignment and --viz-polygons for transcript assignment results. Please use only one of them."
++        error("--nuclei and --cells are for image segmentation results, which are mutually exclusive with --transcript-assignment and --viz-polygons for transcript assignment results. Please use only one of them.")
+     }
+ 
+     def assembled_args = []
+-    if (task.ext.args) { assembled_args << task.ext.args.trim() }
+-    if (nuclei) { assembled_args << "--nuclei=\"${nuclei}\"" }
+-    if (cells) { assembled_args << "--cells=\"${cells}\"" }
+-    if (transcript_assignment) { assembled_args << "--transcript-assignment=\"${transcript_assignment}\"" }
+-    if (viz_polygons) { assembled_args << "--viz-polygons=\"${viz_polygons}\"" }
++    if (task.ext.args) {
++        assembled_args << task.ext.args.trim()
++    }
++    if (nuclei) {
++        assembled_args << "--nuclei=\"${nuclei}\""
++    }
++    if (cells) {
++        assembled_args << "--cells=\"${cells}\""
++    }
++    if (transcript_assignment) {
++        assembled_args << "--transcript-assignment=\"${transcript_assignment}\""
++    }
++    if (viz_polygons) {
++        assembled_args << "--viz-polygons=\"${viz_polygons}\""
++    }
+     if (coordinate_transform) {
+         assembled_args << "--coordinate-transform=\"${coordinate_transform}\""
+         // if coordinate_transform is provided, units must be microns
+         assembled_args << "--units=\"microns\""
+-    } else if (units) {
++    }
++    else if (units) {
+         assembled_args << "--units=\"${units}\""
+     }
+ 
+@@ -64,5 +75,4 @@
+     mkdir -p "${prefix}"
+     touch "${prefix}/experiment.xenium"
      """
+-
+ }
 
-'modules/nf-core/xeniumranger/import-segmentation/meta.yml' is unchanged
-'modules/nf-core/xeniumranger/import-segmentation/tests/tags.yml' was created
-'modules/nf-core/xeniumranger/import-segmentation/tests/nextflow.config' is unchanged
 'modules/nf-core/xeniumranger/import-segmentation/tests/main.nf.test' is unchanged
 'modules/nf-core/xeniumranger/import-segmentation/tests/main.nf.test.snap' is unchanged
 ************************************************************

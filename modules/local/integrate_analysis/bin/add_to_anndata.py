@@ -24,6 +24,7 @@ import scipy.sparse as sp
 #   "obsp/<key>"                     -> n_obs × n_obs
 #   "varp/<key>"                     -> n_var × n_var
 
+
 class _Path:
     def __init__(self, raw: str):
         parts = raw.split("/")
@@ -32,14 +33,21 @@ class _Path:
         self.container = parts[0]
         self.key = "/".join(parts[1:]) if len(parts) > 1 else None
 
-        allowed = {"X","obs","var","uns","layers","obsm","varm","obsp","varp"}
+        allowed = {"X", "obs", "var", "uns", "layers", "obsm", "varm", "obsp", "varp"}
         if self.container not in allowed:
-            raise ValueError(f"Unsupported container '{self.container}' in path '{raw}'")
+            raise ValueError(
+                f"Unsupported container '{self.container}' in path '{raw}'"
+            )
 
-        if self.container in {"obs","var"} and not self.key:
-            raise ValueError(f"Path '{raw}' must specify a column name (e.g. 'obs/mycol')")
-        if self.container not in {"obs","var","X"} and not self.key:
-            raise ValueError(f"Path '{raw}' must specify a key (e.g. '{self.container}/mykey')")
+        if self.container in {"obs", "var"} and not self.key:
+            raise ValueError(
+                f"Path '{raw}' must specify a column name (e.g. 'obs/mycol')"
+            )
+        if self.container not in {"obs", "var", "X"} and not self.key:
+            raise ValueError(
+                f"Path '{raw}' must specify a key (e.g. '{self.container}/mykey')"
+            )
+
 
 def _as_df_for_alignment(val, index, *, colname: str):
     """
@@ -59,8 +67,10 @@ def _as_df_for_alignment(val, index, *, colname: str):
         s = val
         if (s.index is None) or (len(s) != len(index)) or not s.index.equals(index):
             if len(s) != len(index):
-                raise ValueError(f"Cannot align Series of len {len(s)} to index of len {len(index)}; "
-                                 "sizes differ and no index to reindex by.")
+                raise ValueError(
+                    f"Cannot align Series of len {len(s)} to index of len {len(index)}; "
+                    "sizes differ and no index to reindex by."
+                )
             s = s.copy()
             s.index = index
         return s.to_frame(name=colname)
@@ -69,14 +79,19 @@ def _as_df_for_alignment(val, index, *, colname: str):
     arr = np.asarray(val)
     if arr.ndim == 1:
         if len(arr) != len(index):
-            raise ValueError(f"Cannot align 1D array of len {len(arr)} to index of len {len(index)}.")
+            raise ValueError(
+                f"Cannot align 1D array of len {len(arr)} to index of len {len(index)}."
+            )
         return pd.DataFrame(arr, index=index, columns=[colname])
     elif arr.ndim == 2:
         if arr.shape[0] != len(index):
-            raise ValueError(f"Cannot align 2D array with first dim {arr.shape[0]} to index of len {len(index)}.")
+            raise ValueError(
+                f"Cannot align 2D array with first dim {arr.shape[0]} to index of len {len(index)}."
+            )
         return pd.DataFrame(arr, index=index)
     else:
         raise ValueError(f"Unsupported value ndim={arr.ndim} for obsm/varm alignment.")
+
 
 def _ensure_str_columns(df, prefix="col"):
     df = df.copy()
@@ -86,6 +101,7 @@ def _ensure_str_columns(df, prefix="col"):
         cols = [f"{prefix}_{i}" for i in range(len(cols))]
     df.columns = cols
     return df
+
 
 def _fetch(adata: ad.AnnData, p: _Path):
     c, k = p.container, p.key
@@ -125,21 +141,30 @@ def _fetch(adata: ad.AnnData, p: _Path):
         return adata.varp[k]
     raise ValueError(f"Unknown container {c}")
 
-def _place(adata: ad.AnnData, p: _Path, value, *,
-           align: str,
-           fill_value=np.nan,
-           overwrite: bool):
+
+def _place(
+    adata: ad.AnnData,
+    p: _Path,
+    value,
+    *,
+    align: str,
+    fill_value=np.nan,
+    overwrite: bool,
+):
     """
     Write `value` into `adata` at path `p`, aligning dimensions if needed.
     align: 'strict' | 'intersect' | 'reindex'
     """
     c, k = p.container, p.key
 
+
 def _align_obs_vector(v: Union[pd.Series, np.ndarray]):
     if isinstance(v, pd.Series):
         if align == "strict":
             if not v.index.equals(adata.obs_names):
-                raise ValueError("obs index mismatch for Series under 'strict' alignment.")
+                raise ValueError(
+                    "obs index mismatch for Series under 'strict' alignment."
+                )
             return v.reindex(adata.obs_names)
         elif align == "intersect":
             common = adata.obs_names.intersection(v.index)
@@ -148,11 +173,14 @@ def _align_obs_vector(v: Union[pd.Series, np.ndarray]):
             return v.reindex(adata.obs_names, fill_value=fill_value)
     return v
 
+
 def _align_var_vector(v: Union[pd.Series, np.ndarray]):
     if isinstance(v, pd.Series):
         if align == "strict":
             if not v.index.equals(adata.var_names):
-                raise ValueError("var index mismatch for Series under 'strict' alignment.")
+                raise ValueError(
+                    "var index mismatch for Series under 'strict' alignment."
+                )
             return v.reindex(adata.var_names)
         elif align == "intersect":
             common = adata.var_names.intersection(v.index)
@@ -177,11 +205,16 @@ def _make_unique_with_base(existing: set, candidates: List[str]) -> List[str]:
         used.add(candidate)
     return out
 
-def _align_obs_df(df: pd.DataFrame, target_index: pd.Index, align: str, fill_value=np.nan) -> pd.DataFrame:
+
+def _align_obs_df(
+    df: pd.DataFrame, target_index: pd.Index, align: str, fill_value=np.nan
+) -> pd.DataFrame:
     """Align an obs-indexed DataFrame to target obs index according to align policy."""
     if align == "strict":
         if not df.index.equals(target_index):
-            raise ValueError("obs index mismatch for DataFrame under 'strict' alignment.")
+            raise ValueError(
+                "obs index mismatch for DataFrame under 'strict' alignment."
+            )
         return df.reindex(target_index)
     elif align == "intersect":
         common = target_index.intersection(df.index)
@@ -191,16 +224,19 @@ def _align_obs_df(df: pd.DataFrame, target_index: pd.Index, align: str, fill_val
     else:
         raise ValueError(f"Unknown align={align}")
 
+
 def _append_block_to_X(
     adata: ad.AnnData,
-    block_df: pd.DataFrame,                      # obs-aligned rows; columns become new vars
+    block_df: pd.DataFrame,  # obs-aligned rows; columns become new vars
     *,
-    var_names: Optional[List[str]] = None,       # if None, uses block_df.columns (stringified)
+    var_names: Optional[
+        List[str]
+    ] = None,  # if None, uses block_df.columns (stringified)
     feature_type_col: str = "feature_type",
     feature_type_existing: str = "gene_expression",
     feature_type_new: str = "celltype_loadings",
-    fill_for_sparse: float = 0.0,                # used if X is sparse and NaNs present
-    nan_fill_for_X: Optional[float] = None,      # fill NaNs in block (dense & sparse)
+    fill_for_sparse: float = 0.0,  # used if X is sparse and NaNs present
+    nan_fill_for_X: Optional[float] = None,  # fill NaNs in block (dense & sparse)
 ) -> ad.AnnData:
     """Return a new AnnData with `block_df` appended to X as new variables."""
     # --- 1) names for new variables, unique vs existing ---
@@ -241,16 +277,21 @@ def _append_block_to_X(
 
     # mark existing genes if still NaN
     mask_new = out.var_names.isin(var_names)
-    out.var.loc[~mask_new, feature_type_col] = out.var.loc[~mask_new, feature_type_col].fillna(feature_type_existing)
+    out.var.loc[~mask_new, feature_type_col] = out.var.loc[
+        ~mask_new, feature_type_col
+    ].fillna(feature_type_existing)
     out.var.loc[mask_new, feature_type_col] = feature_type_new
 
     return out
+
 
 def _align_2d_obs(mat):
     if isinstance(mat, pd.DataFrame):
         if align == "strict":
             if not mat.index.equals(adata.obs_names):
-                raise ValueError("obs index mismatch for DataFrame under 'strict' alignment.")
+                raise ValueError(
+                    "obs index mismatch for DataFrame under 'strict' alignment."
+                )
             return mat.reindex(adata.obs_names)
         elif align == "intersect":
             common = adata.obs_names.intersection(mat.index)
@@ -259,11 +300,14 @@ def _align_2d_obs(mat):
             return mat.reindex(adata.obs_names).fillna(fill_value)
     return mat
 
+
 def _align_2d_var(mat):
     if isinstance(mat, pd.DataFrame):
         if align == "strict":
             if not mat.index.equals(adata.var_names):
-                raise ValueError("var index mismatch for DataFrame under 'strict' alignment.")
+                raise ValueError(
+                    "var index mismatch for DataFrame under 'strict' alignment."
+                )
             return mat.reindex(adata.var_names)
         elif align == "intersect":
             common = adata.var_names.intersection(mat.index)
@@ -292,38 +336,48 @@ def _align_2d_var(mat):
         adata.var[k] = ser.values if isinstance(ser, pd.Series) else ser
         return
 
+
 def _set_dictlike(dct, key, val):
     if not overwrite and key in dct:
         raise ValueError(f"Key '{c}/{key}' already exists and overwrite=False.")
     dct[key] = val
 
     if c == "uns":
-        _set_dictlike(adata.uns, k, value); return
+        _set_dictlike(adata.uns, k, value)
+        return
 
     if c == "layers":
-        _set_dictlike(adata.layers, k, value); return
+        _set_dictlike(adata.layers, k, value)
+        return
 
     if c == "obsm":
         val = _align_2d_obs(value)
-        _set_dictlike(adata.obsm, k, val); return
+        _set_dictlike(adata.obsm, k, val)
+        return
 
     if c == "varm":
         val = _align_2d_var(value)
-        _set_dictlike(adata.varm, k, val); return
+        _set_dictlike(adata.varm, k, val)
+        return
 
     if c == "obsp":
-        _set_dictlike(adata.obsp, k, value); return
+        _set_dictlike(adata.obsp, k, value)
+        return
 
     if c == "varp":
-        _set_dictlike(adata.varp, k, value); return
+        _set_dictlike(adata.varp, k, value)
+        return
 
     raise ValueError(f"Unknown container {c}")
+
 
 def _is_obs_scoped(container: str) -> bool:
     return container in {"X", "layers", "obs", "obsm", "obsp"}
 
+
 def _is_var_scoped(container: str) -> bool:
     return container in {"X", "layers", "var", "varm", "varp"}
+
 
 def integrate_postanalysis(
     original_adata: ad.AnnData,
@@ -331,7 +385,7 @@ def integrate_postanalysis(
     items: Optional[Union[Iterable[str], Dict[str, str]]] = None,
     *,
     default_same_path: bool = True,
-    align: str = "reindex",          # 'strict' | 'intersect' | 'reindex'
+    align: str = "reindex",  # 'strict' | 'intersect' | 'reindex'
     fill_value=np.nan,
     overwrite: bool = True,
     in_place: bool = True,
@@ -359,7 +413,9 @@ def integrate_postanalysis(
         mapping = dict(items)
     else:
         if not default_same_path:
-            raise ValueError("Provide a dict for custom destinations or set default_same_path=True.")
+            raise ValueError(
+                "Provide a dict for custom destinations or set default_same_path=True."
+            )
         mapping = {p: p for p in items}
 
     # ---- normalize append rules ----
@@ -373,12 +429,22 @@ def integrate_postanalysis(
     # if both empty, nothing to do
     if not mapping and not append_rules:
         if report:
-            print("Integration report:\n- nothing to copy or append (both 'items' and 'append_to_X' are empty).")
-        return original_adata if not return_report else (original_adata, "Integration report:\n- nothing to do.")
+            print(
+                "Integration report:\n- nothing to copy or append (both 'items' and 'append_to_X' are empty)."
+            )
+        return (
+            original_adata
+            if not return_report
+            else (original_adata, "Integration report:\n- nothing to do.")
+        )
 
     # precompute intersections for summary
-    obs_intersection = original_adata.obs_names.intersection(postanalysis_adata.obs_names)
-    var_intersection = original_adata.var_names.intersection(postanalysis_adata.var_names)
+    obs_intersection = original_adata.obs_names.intersection(
+        postanalysis_adata.obs_names
+    )
+    var_intersection = original_adata.var_names.intersection(
+        postanalysis_adata.var_names
+    )
     n_obs_match = len(obs_intersection)
     n_var_match = len(var_intersection)
 
@@ -388,13 +454,17 @@ def integrate_postanalysis(
         f"- original n_obs={original_adata.n_obs}, n_var={original_adata.n_vars}",
         f"- postanalysis n_obs={postanalysis_adata.n_obs}, n_var={postanalysis_adata.n_vars}",
         f"- alignment='{align}'",
-        ""
+        "",
     ]
     lines.extend(header)
 
     # ---------- iterate over union of sources ----------
     # preserve order: first the ones from mapping (if any), then the ones only in append_rules
-    all_srcs = list(dict.fromkeys(list(mapping.keys()) + [k for k in append_rules.keys() if k not in mapping]))
+    all_srcs = list(
+        dict.fromkeys(
+            list(mapping.keys()) + [k for k in append_rules.keys() if k not in mapping]
+        )
+    )
 
     for src_raw in all_srcs:
         src = _Path(src_raw)
@@ -402,10 +472,14 @@ def integrate_postanalysis(
 
         # Coerce to DF for proper alignment when working with obsm/varm
         if src.container == "obsm":
-            val = _as_df_for_alignment(val, postanalysis_adata.obs_names, colname=src.key or "obsm_col")
+            val = _as_df_for_alignment(
+                val, postanalysis_adata.obs_names, colname=src.key or "obsm_col"
+            )
             val = _ensure_str_columns(val, prefix=(src.key or "obsm"))
         elif src.container == "varm":
-            val = _as_df_for_alignment(val, postanalysis_adata.var_names, colname=src.key or "varm_col")
+            val = _as_df_for_alignment(
+                val, postanalysis_adata.var_names, colname=src.key or "varm_col"
+            )
             val = _ensure_str_columns(val, prefix=(src.key or "varm"))
 
         # A) append-to-X if requested for this source
@@ -413,9 +487,15 @@ def integrate_postanalysis(
             # must be obs-aligned 2D block
             if not isinstance(val, pd.DataFrame):
                 if src.container != "obsm":
-                    raise ValueError(f"append_to_X expects an obs-aligned 2D block; got {src.container} {type(val)}")
-                val = _as_df_for_alignment(val, postanalysis_adata.obs_names, colname=src.key or "feature")
-            block_df = _align_obs_df(val, original_adata.obs_names, align=align, fill_value=fill_value)
+                    raise ValueError(
+                        f"append_to_X expects an obs-aligned 2D block; got {src.container} {type(val)}"
+                    )
+                val = _as_df_for_alignment(
+                    val, postanalysis_adata.obs_names, colname=src.key or "feature"
+                )
+            block_df = _align_obs_df(
+                val, original_adata.obs_names, align=align, fill_value=fill_value
+            )
 
             opts = {
                 "var_prefix": "",
@@ -423,11 +503,11 @@ def integrate_postanalysis(
                 "feature_type_existing": "gene_expression",
                 "feature_type_new": "celltype_loadings",
                 "fill_for_sparse": 0.0,
-                "nan_fill_for_X": None,         # NEW: set to e.g. 0.0 to fill NaNs everywhere
+                "nan_fill_for_X": None,  # NEW: set to e.g. 0.0 to fill NaNs everywhere
             }
             opts.update(append_rules[src_raw])
 
-            #new_var_names = [f"{opts['var_prefix']}{c}" for c in block_df.columns]
+            # new_var_names = [f"{opts['var_prefix']}{c}" for c in block_df.columns]
             out_after = _append_block_to_X(
                 original_adata,
                 block_df,
@@ -439,13 +519,22 @@ def integrate_postanalysis(
                 nan_fill_for_X=opts["nan_fill_for_X"],
             )
             original_adata = out_after
-            lines.append(f"• {src_raw} ⇒ X (+{block_df.shape[1]} vars; feature_type='{opts['feature_type_new']}')")
+            lines.append(
+                f"• {src_raw} ⇒ X (+{block_df.shape[1]} vars; feature_type='{opts['feature_type_new']}')"
+            )
 
         # B) regular placement if this source is in mapping
         if src_raw in mapping:
             dst_raw = mapping[src_raw]
             dst = _Path(dst_raw)
-            _place(original_adata, dst, val, align=align, fill_value=fill_value, overwrite=overwrite)
+            _place(
+                original_adata,
+                dst,
+                val,
+                align=align,
+                fill_value=fill_value,
+                overwrite=overwrite,
+            )
 
             # per-item report
             obs_part = var_part = ""
@@ -463,7 +552,7 @@ def integrate_postanalysis(
     return (original_adata, report_text) if return_report else original_adata
 
 
-#taken from https://github.com/cellgeni/webatlas-pipeline/blob/main/bin/process_xenium.py
+# taken from https://github.com/cellgeni/webatlas-pipeline/blob/main/bin/process_xenium.py
 def xenium_to_anndata(
     path: str,
     spatial_as_pixel: bool = True,
@@ -541,24 +630,24 @@ def xenium_to_anndata(
     # starting on v1.3 cell_id looks like "aaabinlp-1"
     # pd.Categorical.codes converts them to int this is done manually at this step
     # instead of reindex_anndata so we control what matches the label image
-    #adata.obs = adata.obs.reset_index()
-    #adata.obs.index = (pd.Categorical(adata.obs["cell_id"]).codes + 1).astype(str)
+    # adata.obs = adata.obs.reset_index()
+    # adata.obs.index = (pd.Categorical(adata.obs["cell_id"]).codes + 1).astype(str)
 
     return adata
+
 
 def add_dataframe_to_obs(
     adata: ad.AnnData,
     df: pd.DataFrame,
     *,
-    cell_id_col: Optional[str] = None,          # None -> use the first df column as ID
-    columns: Optional[Iterable[str]] = None,    # None -> all df columns except ID
+    cell_id_col: Optional[str] = None,  # None -> use the first df column as ID
+    columns: Optional[Iterable[str]] = None,  # None -> all df columns except ID
     prefix: str = "",
     suffix: str = "",
-    overwrite: bool = True,                    # refuse to overwrite existing obs cols / keys unless True
+    overwrite: bool = True,  # refuse to overwrite existing obs cols / keys unless True
     in_place: bool = True,
     report: bool = True,
     return_report: bool = False,
-
     # NEW: save the whole DataFrame inside adata
     # - "obsm/<key>": store as obs-aligned table (rows aligned to adata.obs_names, ID col removed if auto-detected)
     # - "uns/<key>":  store as raw table indexed by cell IDs (ID col removed if auto-detected)
@@ -605,7 +694,11 @@ def add_dataframe_to_obs(
     added_cols: List[str] = []
     if len(take_cols) > 0:
         # unique rows by cell_id_col (last wins), index by ID
-        work = df[[cell_id_col] + take_cols].drop_duplicates(subset=[cell_id_col], keep="last").set_index(cell_id_col)
+        work = (
+            df[[cell_id_col] + take_cols]
+            .drop_duplicates(subset=[cell_id_col], keep="last")
+            .set_index(cell_id_col)
+        )
         # align to adata.obs index
         aligned = work.reindex(tgt.obs_names)
 
@@ -637,16 +730,22 @@ def add_dataframe_to_obs(
     saved_full_info = None
     if save_full_df_to is not None:
         if "/" not in save_full_df_to:
-            raise ValueError("save_full_df_to must look like 'obsm/<key>' or 'uns/<key>'.")
+            raise ValueError(
+                "save_full_df_to must look like 'obsm/<key>' or 'uns/<key>'."
+            )
 
         container, key = save_full_df_to.split("/", 1)
         container = container.strip().lower()
         key = key.strip()
         if container not in {"obsm", "uns"} or key == "":
-            raise ValueError("Only 'obsm/<key>' and 'uns/<key>' are supported for save_full_df_to.")
+            raise ValueError(
+                "Only 'obsm/<key>' and 'uns/<key>' are supported for save_full_df_to."
+            )
 
         # de-duplicate by ID and set index
-        df_full = df.drop_duplicates(subset=[cell_id_col], keep="last").set_index(cell_id_col)
+        df_full = df.drop_duplicates(subset=[cell_id_col], keep="last").set_index(
+            cell_id_col
+        )
 
         # Drop ID column if we auto-detected it (as requested)
         if autodetected_id and cell_id_col in df_full.columns:
@@ -670,7 +769,8 @@ def add_dataframe_to_obs(
     lines = ["Add-to-obs report:"]
     if len(added_cols) > 0:
         lines += [
-            f"- Used cell_id_col: {cell_id_col}" + (" (auto-detected as the first column)" if autodetected_id else ""),
+            f"- Used cell_id_col: {cell_id_col}"
+            + (" (auto-detected as the first column)" if autodetected_id else ""),
             f"- Added columns ({len(added_cols)}): {', '.join(added_cols)}",
             f"- Matched obs: {n_matched}/{n_total} ({(n_matched / max(1, n_total)):.1%})",
             f"- Skipped df-only rows: {n_skipped_df_rows}",

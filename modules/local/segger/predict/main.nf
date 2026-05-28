@@ -27,8 +27,6 @@ process SEGGER_PREDICT {
     }
 
     def args = task.ext.args ?: ''
-    def prefix = task.ext.prefix ?: "${meta.id}"
-    def script_path = "${System.getenv('SEGGER_PREDICT')}"
 
     """
     export MPLCONFIGDIR=./
@@ -52,8 +50,6 @@ process SEGGER_PREDICT {
     """
 
     stub:
-    def args = task.ext.args ?: ''
-    def prefix = task.ext.prefix ?: "${meta.id}"
     """
     mkdir -p benchmarks_dir/
     cat <<-END_VERSIONS > versions.yml

@@ -1,78 +1,68 @@
 process XENIUMRANGER_IMPORT_SEGMENTATION {
-    tag "${meta.id}"
+    tag "$meta.id"
     label 'process_high'
 
-    container "quay.io/nf-core/xeniumranger:3.1.1"
+    container "quay.io/nf-core/xeniumranger:4.0"
 
     input:
-    tuple val(meta), path(xenium_bundle), path(cells), path(nuclei), path(coordinate_transform), path(transcript_assignment), path(viz_polygons)
-    val expansion_distance
-    val units
+    tuple val(meta), path(xenium_bundle, stageAs: "bundle/"), path(transcript_assignment), path(viz_polygons), path(nuclei), path(cells), path(coordinate_transform), val(units)
 
     output:
-    tuple val(meta), path("**/outs/**"), emit: outs
-    path "versions.yml", emit: versions
+    tuple val(meta), path("${prefix}"), emit: outs
+    tuple val("${task.process}"), val("xeniumranger"), eval("xeniumranger -V | sed -e 's/.*xenium-//'"), emit: versions_xeniumranger, topic: versions
 
     when:
     task.ext.when == null || task.ext.when
 
     script:
+
     // Exit if running this module with -profile conda / -profile mamba
-
     if (workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1) {
-        error("XENIUMRANGER_IMPORT-SEGMENTATION module does not support Conda. Please use Docker / Singularity / Podman instead.")
+        error "XENIUMRANGER_IMPORT_SEGMENTATION module does not support Conda. Please use Docker / Singularity / Podman instead."
     }
-    def args = task.ext.args ?: ''
-    def prefix = task.ext.prefix ?: "${meta.id}"
 
-    // image based segmentation options
-    def coordinate_transform_str = coordinate_transform.size() == 0 ? "" : "--coordinate-transform=\"${coordinate_transform}\""
-    def cells_str = cells.size() == 0 ? "" : "--cells=\"${cells}\""
-    def nuclei_str = nuclei.size() == 0 ? "" : "--nuclei=\"${nuclei}\""
-    //def nuclei = file(nuclei).empty() ?"": "--nuclei=\"${nuclei}\""
-    //def cells = cells ? "--cells=\"${cells}\"": ""
-    //def nuclei = nuclei ? "--nuclei=\"${nuclei}\"": ""
-    //def nuclei = (nuclei && !cells) ? "--nuclei=\"${nuclei}\"": ""
-    def expansion_distance_str = expansion_distance && nuclei ? "--expansion-distance=${expansion_distance}" : ""
-    // expansion distance (default - 5, range - 0 - 100)
+    prefix = task.ext.prefix ?: "${meta.id}"
 
-    // transcript based segmentation
-    def transcript_assignment_str = transcript_assignment && !nuclei && !cells ? "--transcript-assignment=\"${transcript_assignment}\"" : ""
-    def viz_polygons_str = viz_polygons && !nuclei && !cells ? "--viz-polygons=\"${viz_polygons}\"" : ""
+    // nuclei and cells are for image segmentation results
+    // transcript_assignment and viz_polygons are for transcript assignment results
+    // they are mutually exclusive
+    if ((nuclei || cells) && (transcript_assignment || viz_polygons)) {
+        error "--nuclei and --cells are for image segmentation results, which are mutually exclusive with --transcript-assignment and --viz-polygons for transcript assignment results. Please use only one of them."
+    }
+
+    def assembled_args = []
+    if (task.ext.args) { assembled_args << task.ext.args.trim() }
+    if (nuclei) { assembled_args << "--nuclei=\"${nuclei}\"" }
+    if (cells) { assembled_args << "--cells=\"${cells}\"" }
+    if (transcript_assignment) { assembled_args << "--transcript-assignment=\"${transcript_assignment}\"" }
+    if (viz_polygons) { assembled_args << "--viz-polygons=\"${viz_polygons}\"" }
+    if (coordinate_transform) {
+        assembled_args << "--coordinate-transform=\"${coordinate_transform}\""
+        // if coordinate_transform is provided, units must be microns
+        assembled_args << "--units=\"microns\""
+    } else if (units) {
+        assembled_args << "--units=\"${units}\""
+    }
+
+    def args = assembled_args ? assembled_args.join(" \\\n        ") : ""
+
     """
     xeniumranger import-segmentation \\
-        --id="${prefix}" \\
+        --id="XENIUMRANGER_IMPORT_SEGMENTATION" \\
         --xenium-bundle="${xenium_bundle}" \\
         --localcores=${task.cpus} \\
         --localmem=${task.memory.toGiga()} \\
-        --units='${units}'\\
-        ${expansion_distance_str} \\
-        ${coordinate_transform_str} \\
-        ${nuclei_str} \\
-        ${cells_str} \\
-        ${transcript_assignment_str} \\
-        ${viz_polygons_str} \\
         ${args}
 
-    cat <<-END_VERSIONS > versions.yml
-    "${task.process}":
-        xeniumranger: \$(xeniumranger -V | sed -e "s/xeniumranger-/- /g")
-    END_VERSIONS
+    rm -rf "${prefix}"
+    mv XENIUMRANGER_IMPORT_SEGMENTATION/outs "${prefix}"
     """
 
     stub:
-    // Exit if running this module with -profile conda / -profile mamba
-    if (workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1) {
-        error("XENIUMRANGER_IMPORT-SEGMENTATION module does not support Conda. Please use Docker / Singularity / Podman instead.")
-    }
-    def prefix = task.ext.prefix ?: "${meta.id}"
+    prefix = task.ext.prefix ?: "${meta.id}"
     """
-    mkdir -p "${prefix}/outs/"
-    touch "${prefix}/outs/fake_file.txt"
+    mkdir -p "${prefix}"
+    touch "${prefix}/experiment.xenium"
+    """
 
-    cat <<-END_VERSIONS > versions.yml
-    "${task.process}":
-        xeniumranger: \$(xeniumranger -V | sed -e "s/xeniumranger-/- /g")
-    END_VERSIONS
-    """
 }

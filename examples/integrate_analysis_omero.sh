@@ -1,0 +1,42 @@
+#!/bin/bash
+# Example: Integrate external analysis results and optionally push to OMERO.
+#
+# Set OMERO credentials before running if using OMERO import:
+#   nextflow secrets set OMERO_USER "xx12"
+#   nextflow secrets set OMERO_PASS "password"
+#
+# Required env vars:
+#   BUNDLE    - path to the original Xenium output bundle
+#   ANALYSIS  - path to analysis file (h5ad or csv)
+#   OUTDIR    - path to the output directory
+
+source "$(dirname "$0")/../scripts/common_env.sh"
+
+: "${BUNDLE:?Please set BUNDLE to the original Xenium output bundle}"
+: "${ANALYSIS:?Please set ANALYSIS to the analysis file (h5ad or csv)}"
+: "${OUTDIR:?Please set OUTDIR to the desired output directory}"
+
+## Save output as h5ad with OMERO import
+nextflow run "$(dirname "$0")/../main.nf" \
+    -profile lsf,singularity \
+    -entry RUN_INTEGRATE_ANALYSIS_OMERO \
+    --outdir "$OUTDIR" \
+    --features "['obsm/tangram_ct_pred']" \
+    --output_type h5ad \
+    --overwrite true \
+    --original "$BUNDLE" \
+    --analysis "$ANALYSIS" \
+    --omero_image_id "${OMERO_IMAGE_ID:-}" \
+    -resume
+
+## Alternative: save as SpatialData without OMERO import (uncomment to use)
+#nextflow run "$(dirname "$0")/../main.nf" \
+#    -profile lsf,singularity \
+#    -entry RUN_INTEGRATE_ANALYSIS_OMERO \
+#    --outdir "$OUTDIR" \
+#    --output_type spatialdata \
+#    --overwrite true \
+#    --original "$BUNDLE" \
+#    --analysis "$ANALYSIS" \
+#    --cell_id_col "cell_id" \
+#    -resume

@@ -1,40 +1,163 @@
 # nf-xenium
-A Xenium post-processing pipeline. Mainly for re-segmentation for now.
 
-# Run
-1. Generate your manifest file for each xenium run. Example can be found in the root directory of the repository. The manifest file should contain the following columns:
-   - **id**: id of the sample
-   - **xenium_exp**: path to the xenium bundle
+`nf-xenium` is a Nextflow toolbox for Xenium post-processing. The main workflow
+resegments Xenium bundles with one or more methods, imports the segmentation back
+into Xenium Ranger output, and can optionally run QC, SpatialData export, and
+TERRA.
 
-2. Submit to the FARM using the following command:
+## Requirements
+
+- Nextflow
+- Docker or Singularity/Apptainer
+- Access to the input Xenium output bundle paths listed in your manifest
+- Sanger FARM users: use the `lsf,singularity` profile
+
+## Input manifest
+
+The default workflow reads a CSV manifest from `--manifest`. It must contain a
+`xenium_exp` column with one Xenium output bundle path per row.
+
+```csv
+xenium_exp
+/path/to/xenium/output-bundle
+```
+
+See [samplesheets/xenium_exp.csv](samplesheets/xenium_exp.csv) for an example.
+If your manifest uses a delimiter other than comma, set `--manifest_sep`.
+
+## Quick start
+
+Run the default resegmentation workflow locally:
+
 ```bash
-bsub -env "all,MANIFEST=./<your-manifest>.csv,WORKDIR=./work" < lsf_full_pipeline.sh
+nextflow run main.nf \
+  --manifest samplesheets/xenium_exp.csv \
+  --segmentation_methods proseg \
+  -profile docker \
+  -resume
 ```
-3. Check the logs in the `logs` folder.
 
- 
-# Using nf-core modules
+Run on Sanger FARM:
 
-By running the following command, you can install the modules used in this pipeline to your local nf-core modules directory. 
 ```bash
-nf-core modules install xeniumranger/import-segmentation
-
-> tree modules/nf-core/
-modules/nf-core/
-└── xeniumranger
-    └── import-segmentation
-        ├── import-segmentation.nf
-        ├── meta.yml
-        ├── nextflow.config
-        └── tests
-            ├── main.nf.test
-            ├── main.nf.test.snap
-            ├── nextflow.config
-            └── tags.yml
+nextflow run main.nf \
+  --manifest samplesheets/xenium_exp.csv \
+  --segmentation_methods proseg \
+  -profile lsf,singularity \
+  -resume
 ```
 
-to import the modules to your pipeline, you can add the following line to your main.nf file:
-```nextflow
-include { XENIUMRANGER_IMPORT_SEGMENTATION  } from './modules/nf-core/xeniumranger/import-segmentation/import-segmentation.nf'
+You can also pass a parameter file:
+
+```bash
+nextflow run main.nf \
+  -params-file params.yaml \
+  -profile lsf,singularity \
+  -resume
 ```
 
+## Main Workflow
+
+The default entry point is `main.nf`. It:
+
+1. Reads Xenium bundle paths from `--manifest`.
+2. Optionally mirrors bundles locally with `--mirror true`.
+3. Runs the selected segmentation method or methods.
+4. Imports segmentation results into each Xenium bundle with
+   `XENIUMRANGER_IMPORT_SEGMENTATION`.
+5. Optionally runs QC and SpatialData export.
+6. Runs TERRA unless `--segmentation_only true` is set.
+
+Supported `--segmentation_methods` values:
+
+- `proseg`
+- `segger`
+- `baysor_segfree`
+- `cellpose`
+- `stardist`
+- `instanseg`
+- `baysor_run`
+
+Pass multiple methods as a comma-separated string or a list in a params file:
+
+```bash
+nextflow run main.nf \
+  --manifest samplesheets/xenium_exp.csv \
+  --segmentation_methods proseg,cellpose,stardist \
+  -profile lsf,singularity \
+  -resume
+```
+
+## Common Parameters
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `--manifest` | required | CSV file listing Xenium bundles. |
+| `--manifest_sep` | `,` | Manifest delimiter. |
+| `--segmentation_methods` | `proseg` | One or more segmentation methods to run. |
+| `--nuclei_segmentation_method` | `none` | Optional nuclei segmentation method: `none`, `cellpose`, or `stardist`. |
+| `--default_transcript_file_name` | `transcripts.parquet` | Transcript file inside each Xenium bundle. |
+| `--default_image_file_path` | `morphology_focus/morphology_focus_0000.ome.tif` | Image used by image-based segmentation methods. |
+| `--baysor_prior_method` | `cellpose` | Prior method for `baysor_run`. |
+| `--baysor_config` | unset | Optional Baysor config file. |
+| `--baysor_scale` | `30` | Scale passed to Baysor. |
+| `--cell_diameters` | `[30]` | Cell diameter setting for tiled segmentation. |
+| `--mirror` | `false` | Copy input bundles before processing. |
+| `--segmentation_only` | `true` | Skip TERRA when true. |
+| `--run_qc` | `false` | Run pre- and post-resegmentation QC. |
+| `--export_spatialdata` | `false` | Export SpatialData after Xenium Ranger import. |
+| `--units` | `microns` | Units passed to Xenium Ranger import segmentation. |
+
+## Additional Entry Points
+
+The top-level `main.nf` also exposes standalone workflows:
+
+| Entry | Purpose |
+| --- | --- |
+| `RUN_INTEGRATE_ANALYSIS_OMERO` | Integrate external analysis files into a Xenium bundle and optionally annotate from OMERO. |
+| `RUN_TANGRAM` | Run the Tangram workflow. |
+| `RUN_PALOM` | Run PALOM image registration from a manifest with `id`, `ref_image`, and `moving_image`. |
+| `RUN_NICHECOMPASS` | Run NicheCompass from an AnnData manifest. |
+| `RUN_TERRA` | Run TERRA from a manifest with `id` and `anndata`. |
+| `RUN_SEGGER_PREDICT` | Run the Segger prediction subworkflow on Xenium bundles. |
+
+Example:
+
+```bash
+nextflow run main.nf \
+  -entry RUN_TERRA \
+  --manifest samplesheets/terra_only.csv \
+  -profile lsf,singularity \
+  -resume
+```
+
+See the scripts in [examples](examples) for additional command templates.
+
+## Outputs
+
+Outputs are published into method-specific directories in the launch directory.
+Common output directories include:
+
+- `resegmented_xenium_bundle_<method>_<nuclei_method>_<args>`
+- `<method>_tiled_segmentation`
+- `<method>_spatialdata_export`
+- `<method>_TERRA_output`
+- `<method>_segtraq_qc_prior`
+- `<method>_segtraq_qc_after`
+- `<method>_multiqc_after_xr`
+
+Nextflow work files are written to the default `work` directory unless `-w` is
+set.
+
+## Development
+
+Run module and subworkflow tests with `nf-test` from the relevant test path, for
+example:
+
+```bash
+nf-test test modules/nf-core/proseg/proseg/tests/main.nf.test
+```
+
+The repository contains local modules under `modules/local`, Sanger CellGenI
+modules under `modules/sanger-cellgeni`, and nf-core modules under
+`modules/nf-core`.
