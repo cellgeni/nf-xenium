@@ -176,14 +176,13 @@ workflow INTEGRATE_ANALYSIS_OMERO {
       .map { _s, b -> tuple(meta, b, sample_name) }
       .set { ch_current_dataset }
 
-    // 2) run OMERO overwrite against the copied bundle
+    // 2) run OMERO annotation export against the copied bundle
     def copied_bundle_path = COPY_XENIUM_BUNDLE.out.map { _s, b -> b }.first()
 
     def omero_out_folder = params.omero_out_folder ?: "${params.outdir ?: 'results'}/omero"
     def save_images = params.save_images ?: false
     def save_polygons = params.save_polygons == null ? true : params.save_polygons
     def save_csv = params.save_csv == null ? true : params.save_csv
-    def overwrite_xenium_bundle = true
     def pixelsize = params.pixelsize ?: 0.2125
     def flipX = params.flipX ?: false
     def flipY = params.flipY ?: false
@@ -197,7 +196,6 @@ workflow INTEGRATE_ANALYSIS_OMERO {
       save_images,
       save_polygons,
       save_csv,
-      overwrite_xenium_bundle,
       pixelsize,
       flipX,
       flipY,
