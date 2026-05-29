@@ -9,16 +9,19 @@ TERRA.
 
 - Nextflow
 - Docker or Singularity/Apptainer
-- Access to the input Xenium output bundle paths listed in your manifest
+- Access to the input Xenium output bundle paths listed in your manifest or
+  passed with `--xenium_bundle`
 - Sanger FARM users: use the `lsf,singularity` profile
 
-## Input manifest
+## Inputs
 
-The default workflow reads a CSV manifest from `--manifest`. It must contain a
-`xenium_exp` column with one Xenium output bundle path per row. It may also
-contain an `HE` column with the full path to an H&E image. When `HE` is present,
-the workflow runs PALOM with `HE` as the moving image and the bundle image at
-`--default_image_file_path` as the reference image.
+The default workflow accepts either a CSV manifest for batch runs or a single
+Xenium bundle path for one-off runs. Use only one of `--manifest` or
+`--xenium_bundle` per run.
+
+For batch runs, `--manifest` must point to a CSV with a `xenium_exp` column
+containing one Xenium output bundle path per row. It may also contain `id`,
+`sample_id`, and `HE` columns. `HE` is the full path to an H&E image.
 
 ```csv
 xenium_exp
@@ -33,6 +36,11 @@ xenium_exp,HE
 See [samplesheets/xenium_exp.csv](samplesheets/xenium_exp.csv) for an example.
 If your manifest uses a delimiter other than comma, set `--manifest_sep`.
 
+For single-bundle runs, pass `--xenium_bundle` directly. Optionally pass
+`--sample_id` to control output naming and `--he_image` to run PALOM. In both
+input modes, the H&E image is the PALOM moving image and the bundle image at
+`--default_image_file_path` is the reference image.
+
 ## Quick start
 
 Run the default resegmentation workflow locally:
@@ -42,6 +50,19 @@ nextflow run main.nf \
   --manifest samplesheets/xenium_exp.csv \
   --segmentation_methods proseg \
   -profile docker \
+  -resume
+```
+
+Run a single Xenium bundle locally:
+
+```bash
+nextflow run main.nf \
+  --xenium_bundle /path/to/xenium/output-bundle \
+  --he_image /path/to/he.ndpi \
+  --sample_id sample_1 \
+  --segmentation_methods proseg \
+  --segmentation_only false \
+  -profile local,docker \
   -resume
 ```
 
@@ -68,7 +89,7 @@ nextflow run main.nf \
 
 The default entry point is `main.nf`. It:
 
-1. Reads Xenium bundle paths from `--manifest`.
+1. Reads Xenium bundle paths from `--manifest` or `--xenium_bundle`.
 2. Optionally mirrors bundles locally with `--mirror true`.
 3. Runs the selected segmentation method or methods.
 4. Imports segmentation results into each Xenium bundle with
@@ -104,8 +125,11 @@ nextflow run main.nf \
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `--manifest` | required | CSV file listing Xenium bundles. |
+| `--manifest` | unset | CSV file listing Xenium bundles. Mutually exclusive with `--xenium_bundle`. |
 | `--manifest_sep` | `,` | Manifest delimiter. |
+| `--xenium_bundle` | unset | Single Xenium bundle path. Mutually exclusive with `--manifest`. |
+| `--he_image` | unset | H&E image for single-bundle PALOM registration. Manifest mode uses the `HE` column instead. |
+| `--sample_id` | bundle basename | Sample/output ID for single-bundle runs. Manifest mode can use `sample_id` or `id` columns. |
 | `--segmentation_methods` | `proseg` | One or more segmentation methods to run. |
 | `--nuclei_segmentation_method` | `none` | Optional nuclei segmentation method: `none`, `cellpose`, or `stardist`. |
 | `--default_transcript_file_name` | `transcripts.parquet` | Transcript file inside each Xenium bundle. |

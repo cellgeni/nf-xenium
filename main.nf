@@ -10,6 +10,7 @@ include { GEOJSON_PIXELSTOMICRONS } from './modules/local/geojson/pixelstomicron
 include { SPATIALDATA_XENIUMBUNDLE } from './modules/local/spatialdata/xeniumbundle/main.nf'
 include { QC_BEFORE_RESEG ; QC_AFTER_RESEG } from './workflows/qc.nf'
 include { MIRRORXENIUM } from './modules/local/mirrorxenium/main'
+include { XENIUM_BUNDLE_INPUTS } from './workflows/xenium_bundle_inputs.nf'
 
 params.segmentation_methods = params.containsKey('segmentation_methods') && params.segmentation_methods ? params.segmentation_methods : (params.containsKey('segmentation_method') && params.segmentation_method ? params.segmentation_method : "proseg")
 params.nuclei_segmentation_method = params.nuclei_segmentation_method ? params.nuclei_segmentation_method : "none"
@@ -26,15 +27,8 @@ workflow {
         ? params.run_nichecompass
         : params.run_nichecompass.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
 
-    def ch_bundles = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
-        .map { line ->
-            def xenium_exp = file(line.xenium_exp, checkIfExists: true)
-            def he_image = line.containsKey('HE') && line.HE ? line.HE.toString().trim() : null
-            [
-                ["id": xenium_exp.getBaseName(), "sample_id": xenium_exp.getBaseName(), "he_image": he_image],
-                xenium_exp,
-            ]
-        }
+    XENIUM_BUNDLE_INPUTS()
+    def ch_bundles = XENIUM_BUNDLE_INPUTS.out.bundles
     if (params.mirror) {
         MIRRORXENIUM(ch_bundles)
         ch_checked_bundles = MIRRORXENIUM.out.mirrored
@@ -280,7 +274,7 @@ workflow RUN_TERRA {
                 file(line.anndata, checkIfExists: true),
             ]
         }
-    TERRA(anndata_list)
+    SPATIAL_TERRA(anndata_list)
 }
 
 workflow RUN_SEGGER_PREDICT {
