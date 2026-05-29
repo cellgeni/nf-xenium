@@ -1,0 +1,52 @@
+name: "spatialdata/xeniumbundle"
+description: Parse a Xenium bundle with spatialdata-io and export its AnnData table as h5ad.
+keywords:
+  - xenium
+  - spatialdata
+  - anndata
+  - h5ad
+tools:
+  - "spatialdata_xenium_to_h5ad.py":
+      description: Read Xenium data with spatialdata-io and write AnnData h5ad.
+      homepage: "https://spatialdata.scverse.org"
+      documentation: "https://spatialdata.scverse.org/projects/io"
+      tool_dev_url: "https://github.com/scverse/spatialdata-io"
+      doi: ""
+      licence: ["BSD-3-Clause"]
+input:
+  - - meta:
+        type: map
+        description: Groovy Map containing sample information, e.g. [ id:'sample1' ].
+    - bundle:
+        type: directory
+        description: Xenium bundle directory.
+        pattern: "*"
+    - write_spatialdata:
+        type: boolean
+        description: Write the full SpatialData object as a zarr store.
+output:
+  h5ad:
+    - - meta:
+          type: map
+          description: Groovy Map containing sample information.
+      - "*.h5ad":
+          type: file
+          description: AnnData table exported from the Xenium bundle.
+          pattern: "*.h5ad"
+  zarr:
+    - - meta:
+          type: map
+          description: Groovy Map containing sample information.
+      - "*.zarr":
+          type: directory
+          description: Optional SpatialData zarr store.
+          pattern: "*.zarr"
+  versions:
+    - "versions.yml":
+        type: file
+        description: File containing software versions.
+        pattern: "versions.yml"
+authors:
+  - "codex"
+maintainers:
+  - "codex"

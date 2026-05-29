@@ -15,11 +15,19 @@ TERRA.
 ## Input manifest
 
 The default workflow reads a CSV manifest from `--manifest`. It must contain a
-`xenium_exp` column with one Xenium output bundle path per row.
+`xenium_exp` column with one Xenium output bundle path per row. It may also
+contain an `HE` column with the full path to an H&E image. When `HE` is present,
+the workflow runs PALOM with `HE` as the moving image and the bundle image at
+`--default_image_file_path` as the reference image.
 
 ```csv
 xenium_exp
 /path/to/xenium/output-bundle
+```
+
+```csv
+xenium_exp,HE
+/path/to/xenium/output-bundle,/path/to/he.ome.tif
 ```
 
 See [samplesheets/xenium_exp.csv](samplesheets/xenium_exp.csv) for an example.
@@ -65,8 +73,12 @@ The default entry point is `main.nf`. It:
 3. Runs the selected segmentation method or methods.
 4. Imports segmentation results into each Xenium bundle with
    `XENIUMRANGER_IMPORT_SEGMENTATION`.
-5. Optionally runs QC and SpatialData export.
-6. Runs TERRA unless `--segmentation_only true` is set.
+5. Optionally runs QC.
+6. Converts resegmented bundles to `.h5ad` with spatialdata-io when TERRA,
+   NicheCompass, or `--export_spatialdata true` needs it. It can also write a
+   SpatialData `.zarr` with `--export_spatialdata true`.
+7. Runs TERRA unless `--segmentation_only true` is set.
+8. Runs NicheCompass when `--run_nichecompass true` is set.
 
 Supported `--segmentation_methods` values:
 
@@ -106,6 +118,7 @@ nextflow run main.nf \
 | `--segmentation_only` | `true` | Skip TERRA when true. |
 | `--run_qc` | `false` | Run pre- and post-resegmentation QC. |
 | `--export_spatialdata` | `false` | Export SpatialData after Xenium Ranger import. |
+| `--run_nichecompass` | `false` | Run NicheCompass on the exported h5ad files. Requires `--cell_type_key`, `--sample_key`, `--counts_key`, and `--spatial_key`. |
 | `--units` | inferred | Units passed to Xenium Ranger import segmentation. Override only when all imported segmentation files use the same explicit unit. |
 
 ## Additional Entry Points
@@ -116,7 +129,7 @@ The top-level `main.nf` also exposes standalone workflows:
 | --- | --- |
 | `RUN_INTEGRATE_ANALYSIS_OMERO` | Integrate external analysis files into a Xenium bundle and optionally annotate from OMERO. |
 | `RUN_TANGRAM` | Run the Tangram workflow. |
-| `RUN_PALOM` | Run PALOM image registration from a manifest with `id`, `ref_image`, and `moving_image`. |
+| `RUN_PALOM` | Run PALOM image registration from either `xenium_exp` + `HE` or `id` + `ref_image` + `moving_image`. |
 | `RUN_NICHECOMPASS` | Run NicheCompass from an AnnData manifest. |
 | `RUN_TERRA` | Run TERRA from a manifest with `id` and `anndata`. |
 | `RUN_SEGGER_PREDICT` | Run the Segger prediction subworkflow on Xenium bundles. |
@@ -140,6 +153,7 @@ Common output directories include:
 
 - `resegmented_xenium_bundle_<method>_<nuclei_method>_<args>`
 - `<method>_tiled_segmentation`
+- `<method>_spatialdata_xeniumbundle`
 - `<method>_spatialdata_export`
 - `<method>_TERRA_output`
 - `<method>_segtraq_qc_prior`
