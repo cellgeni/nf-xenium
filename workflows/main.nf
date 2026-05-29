@@ -35,7 +35,6 @@ params.units = params.containsKey('units') && params.units ? params.units : null
 params.baysor_prior_method = "cellpose"
 params.baysor_config = []
 params.baysor_scale = 30
-params.segmentation_only = true
 // Tiled-segmentation params
 params.cell_diameters = [30]
 params.out_dir = "./results"

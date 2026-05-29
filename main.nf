@@ -13,9 +13,6 @@ include { MIRRORXENIUM } from './modules/local/mirrorxenium/main'
 include { XENIUM_BUNDLE_INPUTS } from './workflows/xenium_bundle_inputs.nf'
 
 workflow {
-    def segmentation_only = params.segmentation_only instanceof Boolean
-        ? params.segmentation_only
-        : params.segmentation_only.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
     def export_spatialdata = params.export_spatialdata instanceof Boolean
         ? params.export_spatialdata
         : params.export_spatialdata.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]

@@ -61,7 +61,6 @@ nextflow run main.nf \
   --he_image /path/to/he.ndpi \
   --sample_id sample_1 \
   --segmentation_methods proseg \
-  --segmentation_only false \
   -profile local,docker \
   -resume
 ```
@@ -143,7 +142,6 @@ nextflow run main.nf \
 | `--baysor_scale` | `30` | Scale passed to Baysor. |
 | `--cell_diameters` | `[30]` | Cell diameter setting for tiled segmentation. |
 | `--mirror` | `false` | Copy input bundles before processing. |
-| `--segmentation_only` | `true` | Keep the run focused on resegmentation outputs. |
 | `--run_terra` | `false` | Export h5ad and run TERRA after Xenium Ranger import. WIP; only supported on Sanger FARM with `lsf,singularity` for now. |
 | `--run_qc` | `false` | Run pre- and post-resegmentation QC. |
 | `--export_spatialdata` | `false` | Export SpatialData after Xenium Ranger import. |
