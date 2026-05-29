@@ -56,7 +56,7 @@ workflow {
 
     def ch_transcripts = ch_checked_bundles.map { meta, bundle ->
         [
-            ["id": meta.id, "sample_id": meta.sample_id ?: meta.id],
+            meta,
             file("${bundle}/${params.default_transcript_file_name}", checkIfExists: true),
         ]
     }
@@ -97,12 +97,12 @@ workflow {
         QC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label)
     }
 
-    RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_segmentation_methods)
+    RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_segmentation_methods, segmentation_methods)
 
     def ch_nuclei_segmentation = channel.empty()
     if (run_nuclei_resegmentation) {
         def ch_nuclei_segmentation_method = channel.value(nuclei_segmentation_method)
-        NUCLEI_RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_nuclei_segmentation_method)
+        NUCLEI_RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_nuclei_segmentation_method, [nuclei_segmentation_method])
         ch_nuclei_segmentation = NUCLEI_RESEGMENTATION.out.segmentation_result.map { meta, nuclei_file -> tuple(meta.sample_id ?: meta.id, file(nuclei_file, checkIfExists: true)) }
     }
 
