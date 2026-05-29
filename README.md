@@ -98,8 +98,11 @@ The default entry point is `main.nf`. It:
 6. Converts resegmented bundles to `.h5ad` with spatialdata-io when TERRA,
    NicheCompass, or `--export_spatialdata true` needs it. It can also write a
    SpatialData `.zarr` with `--export_spatialdata true`.
-7. Runs TERRA unless `--segmentation_only true` is set.
+7. Runs TERRA when `--run_terra true` is set.
 8. Runs NicheCompass when `--run_nichecompass true` is set.
+
+TERRA support is currently work in progress and only expected to run on Sanger
+FARM with the `lsf,singularity` profile.
 
 Supported `--segmentation_methods` values:
 
@@ -139,7 +142,8 @@ nextflow run main.nf \
 | `--baysor_scale` | `30` | Scale passed to Baysor. |
 | `--cell_diameters` | `[30]` | Cell diameter setting for tiled segmentation. |
 | `--mirror` | `false` | Copy input bundles before processing. |
-| `--segmentation_only` | `true` | Skip TERRA when true. |
+| `--segmentation_only` | `true` | Keep the run focused on resegmentation outputs. |
+| `--run_terra` | `false` | Export h5ad and run TERRA after Xenium Ranger import. WIP; only supported on Sanger FARM with `lsf,singularity` for now. |
 | `--run_qc` | `false` | Run pre- and post-resegmentation QC. |
 | `--export_spatialdata` | `false` | Export SpatialData after Xenium Ranger import. |
 | `--run_nichecompass` | `false` | Run NicheCompass on the exported h5ad files. Requires `--cell_type_key`, `--sample_key`, `--counts_key`, and `--spatial_key`. |
@@ -155,7 +159,7 @@ The top-level `main.nf` also exposes standalone workflows:
 | `RUN_TANGRAM` | Run the Tangram workflow. |
 | `RUN_PALOM` | Run PALOM image registration from either `xenium_exp` + `HE` or `id` + `ref_image` + `moving_image`. |
 | `RUN_NICHECOMPASS` | Run NicheCompass from an AnnData manifest. |
-| `RUN_TERRA` | Run TERRA from a manifest with `id` and `anndata`. |
+| `RUN_TERRA` | Run TERRA from a manifest with `id` and `anndata`. WIP; Sanger FARM `lsf,singularity` only for now. |
 | `RUN_SEGGER_PREDICT` | Run the Segger prediction subworkflow on Xenium bundles. |
 
 Example:

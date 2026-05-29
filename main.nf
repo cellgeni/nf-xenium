@@ -23,6 +23,9 @@ workflow {
     def export_spatialdata = params.export_spatialdata instanceof Boolean
         ? params.export_spatialdata
         : params.export_spatialdata.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+    def run_terra = params.run_terra instanceof Boolean
+        ? params.run_terra
+        : params.run_terra.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
     def run_nichecompass = params.run_nichecompass instanceof Boolean
         ? params.run_nichecompass
         : params.run_nichecompass.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
@@ -176,15 +179,15 @@ workflow {
         QC_AFTER_RESEG(ch_resegmented_bundles)
     }
 
-    if (!segmentation_only || export_spatialdata || run_nichecompass) {
+    if (run_terra || export_spatialdata || run_nichecompass) {
         def ch_resegmented_bundles_to_h5ad = ch_resegmented_bundles.map { meta, bundle -> tuple(meta, bundle, export_spatialdata) }
         SPATIALDATA_XENIUMBUNDLE(ch_resegmented_bundles_to_h5ad)
         def ch_exported_h5ad = SPATIALDATA_XENIUMBUNDLE.out.h5ad
-        if (!segmentation_only) {
+        if (run_terra) {
             SPATIAL_TERRA(ch_exported_h5ad)
         }
         else {
-            log.info("Skipping TERRA because --segmentation_only is set.")
+            log.info("Skipping TERRA because --run_terra is false.")
         }
         if (run_nichecompass) {
             def missing_nichecompass_params = ["cell_type_key", "sample_key", "counts_key", "spatial_key"].findAll { key -> !params[key] }
@@ -205,7 +208,7 @@ workflow {
         }
     }
     else {
-        log.info("Skipping SPATIALDATA_XENIUMBUNDLE, TERRA, and NICHECOMPASS because --segmentation_only is set and --export_spatialdata/--run_nichecompass are false.")
+        log.info("Skipping SPATIALDATA_XENIUMBUNDLE, TERRA, and NICHECOMPASS because --run_terra, --export_spatialdata, and --run_nichecompass are false.")
     }
 }
 
