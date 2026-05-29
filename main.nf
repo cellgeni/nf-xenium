@@ -12,10 +12,6 @@ include { QC_BEFORE_RESEG ; QC_AFTER_RESEG } from './workflows/qc.nf'
 include { MIRRORXENIUM } from './modules/local/mirrorxenium/main'
 include { XENIUM_BUNDLE_INPUTS } from './workflows/xenium_bundle_inputs.nf'
 
-params.segmentation_methods = params.containsKey('segmentation_methods') && params.segmentation_methods ? params.segmentation_methods : (params.containsKey('segmentation_method') && params.segmentation_method ? params.segmentation_method : "proseg")
-params.nuclei_segmentation_method = params.nuclei_segmentation_method ? params.nuclei_segmentation_method : "none"
-
-
 workflow {
     def segmentation_only = params.segmentation_only instanceof Boolean
         ? params.segmentation_only
@@ -59,9 +55,12 @@ workflow {
     }
 
     def valid_segmentation_methods = ["segger", "proseg", "baysor_segfree", "cellpose", "stardist", "instanseg", "baysor_run"]
-    def segmentation_methods = params.segmentation_methods instanceof List
+    def raw_segmentation_methods = params.containsKey('segmentation_methods') && params.segmentation_methods
         ? params.segmentation_methods
-        : "${params.segmentation_methods}".split(',')
+        : (params.containsKey('segmentation_method') && params.segmentation_method ? params.segmentation_method : "proseg")
+    def segmentation_methods = raw_segmentation_methods instanceof List
+        ? raw_segmentation_methods
+        : "${raw_segmentation_methods}".split(',')
     segmentation_methods = segmentation_methods
         .collect { method -> "${method}".trim().toLowerCase() }
         .findAll { method -> method }
@@ -78,11 +77,10 @@ workflow {
         error("Nuclei segmentation method must be a single string, not a list. Please choose one of: none, cellpose, stardist.")
     }
     def valid_nuclei_segmentation_methods = ["none", "cellpose", "stardist"]
-    def nuclei_segmentation_method = params.nuclei_segmentation_method.toString().trim().toLowerCase()
+    def nuclei_segmentation_method = (params.nuclei_segmentation_method ?: "none").toString().trim().toLowerCase()
     if (!(nuclei_segmentation_method in valid_nuclei_segmentation_methods)) {
         error("Nuclei segmentation method '${nuclei_segmentation_method}' not recognised. Please choose one of: ${valid_nuclei_segmentation_methods.join(', ')}.")
     }
-    params.nuclei_segmentation_method = nuclei_segmentation_method
     def segmentation_methods_label = segmentation_methods.join('_')
     def ch_segmentation_methods = channel.fromList(segmentation_methods)
     def run_nuclei_resegmentation = nuclei_segmentation_method != "none"
