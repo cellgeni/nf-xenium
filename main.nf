@@ -1,6 +1,6 @@
 include { RESEGMENTATION ; RESEGMENTATION as NUCLEI_RESEGMENTATION } from './workflows/main.nf'
 include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
-include { TERRA } from './subworkflows/sanger-cellgeni/terra/main'
+include { SPATIAL_TERRA } from './modules/sanger-cellgeni/spatial/terra/main'
 include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
 include { INTEGRATE_ANALYSIS_OMERO } from './workflows/main.nf'
 include { SEGGER_PREDICT } from './subworkflows/sanger-cellgeni/segger_predict/main'
@@ -187,7 +187,7 @@ workflow {
         SPATIALDATA_XENIUMBUNDLE(ch_resegmented_bundles_to_h5ad)
         def ch_exported_h5ad = SPATIALDATA_XENIUMBUNDLE.out.h5ad
         if (!segmentation_only) {
-            TERRA(ch_exported_h5ad)
+            SPATIAL_TERRA(ch_exported_h5ad)
         }
         else {
             log.info("Skipping TERRA because --segmentation_only is set.")
