@@ -42,7 +42,7 @@ process PROSEG_TO_BAYSOR {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        proseg: \$(proseg --version | sed 's/proseg //')
+        proseg: "stub"
     END_VERSIONS
     """
 }
