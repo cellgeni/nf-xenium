@@ -133,6 +133,7 @@ nextflow run main.nf \
 | `--xenium_bundle` | unset | Single Xenium bundle path. Mutually exclusive with `--manifest`. |
 | `--he_image` | unset | H&E image for single-bundle PALOM registration. Manifest mode uses the `HE` column instead. |
 | `--sample_id` | bundle basename | Sample/output ID for single-bundle runs. Manifest mode can use `sample_id` or `id` columns. |
+| `--out_dir` | `.` | Master output directory for selected published outputs. Currently applies to PALOM, Xenium Ranger import segmentation, and TERRA outputs. |
 | `--segmentation_methods` | `proseg` | One or more segmentation methods to run. |
 | `--nuclei_segmentation_method` | `none` | Optional nuclei segmentation method: `none`, `cellpose`, or `stardist`. |
 | `--default_transcript_file_name` | `transcripts.parquet` | Transcript file inside each Xenium bundle. |
@@ -177,9 +178,11 @@ See the scripts in [examples](examples) for additional command templates.
 ## Outputs
 
 Outputs are published into method-specific directories in the launch directory.
-Common output directories include:
+Set `--out_dir` to place PALOM, Xenium Ranger import segmentation, and TERRA
+outputs under a different root. Common output directories include:
 
 - `resegmented_xenium_bundle_<method>_<nuclei_method>_<args>`
+- `palom_registered_ome_tiffs`
 - `<method>_tiled_segmentation`
 - `<method>_spatialdata_xeniumbundle`
 - `<method>_spatialdata_export`
