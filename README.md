@@ -220,6 +220,21 @@ to adjust settings for your infrastructure or data. Typical examples include
 CPU, RAM, or GPU allocation, and model-specific hyperparameters such as the cell
 diameter used by Cellpose.
 
+Default CPU and memory values in `configs/modules.config` are chosen from
+observed successful runs where LSF reported resource usage in `.command.log`.
+For each module with enough successful examples, the configured first-attempt
+CPU and memory are approximately half of the largest observed successful usage,
+rounded up to practical whole-core and whole-GB values. For example, if a module
+successfully used up to about 156 GB, its first-attempt memory may be set to
+about 78 GB.
+
+Memory and selected CPU directives use `2 ** (task.attempt - 1)` so retries
+increase resources for larger datasets without over-requesting for typical
+inputs. This means attempt 1 uses the empirical half-max value, attempt 2 uses
+roughly the largest observed successful value, and later retries continue to
+scale if needed. These defaults are therefore estimates, not hard limits on what
+all future datasets require.
+
 In these cases, create your own run config and pass it to Nextflow with
 `-c run.config`:
 
@@ -233,6 +248,41 @@ nextflow run main.nf \
 This should let you override the defaults without changing the pipeline logic.
 Please open an issue or contact the maintainers if you need to modify workflow
 or module code to complete a run.
+
+### Why did StarDist fail with `OSError: Unable to synchronously open file (file signature not found)`?
+
+This can happen when multiple StarDist tasks try to open the same file at the
+same time. The easiest fix is to limit StarDist processing to one fork in your
+run config:
+
+```groovy
+process {
+    withName: STARDIST {
+        maxForks = 1
+    }
+}
+```
+
+### Why did SegTraQ QC after resegmentation fail with a linear ring error?
+
+This is a known issue that can happen when newly created segmentation polygons
+contain invalid linear rings. The pipeline does not currently remove those
+polygons before running SegTraQ QC.
+
+To keep the rest of the pipeline running, set the error strategy to `ignore` for
+the post-resegmentation SegTraQ QC tasks in your run config:
+
+```groovy
+process {
+    withName: '.*SEGTRAQ_QC_AFTER:.*' {
+        errorStrategy = 'ignore'
+    }
+}
+```
+
+After the run finishes, inspect the failed task directory under `./work/<hash>`
+to find the data with the invalid polygons, then fix or remove those polygons
+before rerunning QC.
 
 ## Development
 
