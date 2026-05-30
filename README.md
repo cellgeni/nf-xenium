@@ -192,6 +192,48 @@ outputs under a different root. Common output directories include:
 Nextflow work files are written to the default `work` directory unless `-w` is
 set.
 
+## FAQ
+
+### Why did the parquet-to-csv step fail with no useful error?
+
+The parquet-to-csv conversion can fail silently when the filesystem backing the
+Nextflow `work` directory is full. In that case `.command.out` and
+`.command.err` may be empty, but the generated `transcripts.csv.gz` can be
+truncated or incomplete.
+
+Check free space with `df -h` on the launch directory, `/tmp`, and any configured
+work directory. For large Xenium bundles, prefer placing the Nextflow work
+directory on scratch or Lustre storage:
+
+```bash
+nextflow run main.nf \
+  -profile local,docker \
+  -work-dir /path/to/scratch/nf-xenium-work \
+  --out_dir /path/to/output \
+  ...
+```
+
+### How should I tune resources or model parameters?
+
+The default parameters are chosen to work well for common runs, but you may need
+to adjust settings for your infrastructure or data. Typical examples include
+CPU, RAM, or GPU allocation, and model-specific hyperparameters such as the cell
+diameter used by Cellpose.
+
+In these cases, create your own run config and pass it to Nextflow with
+`-c run.config`:
+
+```bash
+nextflow run main.nf \
+  -profile local,docker \
+  -c run.config \
+  ...
+```
+
+This should let you override the defaults without changing the pipeline logic.
+Please open an issue or contact the maintainers if you need to modify workflow
+or module code to complete a run.
+
 ## Development
 
 Run module and subworkflow tests with `nf-test` from the relevant test path, for
