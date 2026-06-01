@@ -57,6 +57,7 @@ process PROSEG {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}-"
     """
+    mkdir -p ${prefix}output.zarr
     echo | gzip > ${prefix}cell-metadata.${cell_metadata_fmt}
     echo | gzip > ${prefix}cell-polygons.geojson.gz
     echo | gzip > ${prefix}cell-polygons-layers.geojson.gz
@@ -66,7 +67,7 @@ process PROSEG {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        proseg: \$(proseg --version | sed "s/proseg //")
+        proseg: "stub"
     END_VERSIONS
     """
 }
