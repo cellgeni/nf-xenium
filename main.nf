@@ -1,29 +1,30 @@
 include { RESEGMENTATION ; RESEGMENTATION as NUCLEI_RESEGMENTATION } from './workflows/main.nf'
 include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
-include { TERRA } from './subworkflows/sanger-cellgeni/terra/main'
+include { SPATIAL_TERRA } from './modules/sanger-cellgeni/spatial/terra/main'
 include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
 include { INTEGRATE_ANALYSIS_OMERO } from './workflows/main.nf'
 include { SEGGER_PREDICT } from './subworkflows/sanger-cellgeni/segger_predict/main'
 include { TANGRAM } from './workflows/tangram.nf'
 include { XENIUMRANGER_IMPORT_SEGMENTATION } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
 include { GEOJSON_PIXELSTOMICRONS } from './modules/local/geojson/pixelstomicrons/main.nf'
-include { SPATIALDATA_EXPORT as SPATIALDATA_EXPORT_AFTER_STANDALONE } from './modules/sanger-cellgeni/spatialdata/export/main'
+include { SPATIALDATA_XENIUMBUNDLE } from './modules/local/spatialdata/xeniumbundle/main.nf'
 include { QC_BEFORE_RESEG ; QC_AFTER_RESEG } from './workflows/qc.nf'
 include { MIRRORXENIUM } from './modules/local/mirrorxenium/main'
-
-params.segmentation_methods = params.containsKey('segmentation_methods') && params.segmentation_methods ? params.segmentation_methods : (params.containsKey('segmentation_method') && params.segmentation_method ? params.segmentation_method : "proseg")
-params.nuclei_segmentation_method = params.nuclei_segmentation_method ? params.nuclei_segmentation_method : "none"
-
+include { XENIUM_BUNDLE_INPUTS } from './workflows/xenium_bundle_inputs.nf'
 
 workflow {
-    def ch_bundles = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
-        .map { line ->
-            def xenium_exp = file(line.xenium_exp, checkIfExists: true)
-            [
-                ["id": xenium_exp.getBaseName(), "sample_id": xenium_exp.getBaseName()],
-                xenium_exp,
-            ]
-        }
+    def export_spatialdata = params.export_spatialdata instanceof Boolean
+        ? params.export_spatialdata
+        : params.export_spatialdata.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+    def run_terra = params.run_terra instanceof Boolean
+        ? params.run_terra
+        : params.run_terra.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+    def run_nichecompass = params.run_nichecompass instanceof Boolean
+        ? params.run_nichecompass
+        : params.run_nichecompass.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+
+    XENIUM_BUNDLE_INPUTS()
+    def ch_bundles = XENIUM_BUNDLE_INPUTS.out.bundles
     if (params.mirror) {
         MIRRORXENIUM(ch_bundles)
         ch_checked_bundles = MIRRORXENIUM.out.mirrored
@@ -32,18 +33,31 @@ workflow {
         ch_checked_bundles = ch_bundles
     }
 
+    def ch_he_images = ch_checked_bundles
+        .filter { meta, bundle -> meta.he_image }
+        .map { meta, bundle ->
+            tuple(
+                meta,
+                file("${bundle}/${params.default_image_file_path}", checkIfExists: true),
+                file(meta.he_image, checkIfExists: true),
+            )
+        }
+    SPATIAL_SCRAFTPALOM(ch_he_images)
 
     def ch_transcripts = ch_checked_bundles.map { meta, bundle ->
         [
-            ["id": meta.id, "sample_id": meta.sample_id ?: meta.id],
+            meta,
             file("${bundle}/${params.default_transcript_file_name}", checkIfExists: true),
         ]
     }
 
     def valid_segmentation_methods = ["segger", "proseg", "baysor_segfree", "cellpose", "stardist", "instanseg", "baysor_run"]
-    def segmentation_methods = params.segmentation_methods instanceof List
+    def raw_segmentation_methods = params.containsKey('segmentation_methods') && params.segmentation_methods
         ? params.segmentation_methods
-        : "${params.segmentation_methods}".split(',')
+        : (params.containsKey('segmentation_method') && params.segmentation_method ? params.segmentation_method : "proseg")
+    def segmentation_methods = raw_segmentation_methods instanceof List
+        ? raw_segmentation_methods
+        : "${raw_segmentation_methods}".split(',')
     segmentation_methods = segmentation_methods
         .collect { method -> "${method}".trim().toLowerCase() }
         .findAll { method -> method }
@@ -60,11 +74,10 @@ workflow {
         error("Nuclei segmentation method must be a single string, not a list. Please choose one of: none, cellpose, stardist.")
     }
     def valid_nuclei_segmentation_methods = ["none", "cellpose", "stardist"]
-    def nuclei_segmentation_method = params.nuclei_segmentation_method.toString().trim().toLowerCase()
+    def nuclei_segmentation_method = (params.nuclei_segmentation_method ?: "none").toString().trim().toLowerCase()
     if (!(nuclei_segmentation_method in valid_nuclei_segmentation_methods)) {
         error("Nuclei segmentation method '${nuclei_segmentation_method}' not recognised. Please choose one of: ${valid_nuclei_segmentation_methods.join(', ')}.")
     }
-    params.nuclei_segmentation_method = nuclei_segmentation_method
     def segmentation_methods_label = segmentation_methods.join('_')
     def ch_segmentation_methods = channel.fromList(segmentation_methods)
     def run_nuclei_resegmentation = nuclei_segmentation_method != "none"
@@ -76,12 +89,12 @@ workflow {
         QC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label)
     }
 
-    RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_segmentation_methods)
+    RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_segmentation_methods, segmentation_methods)
 
     def ch_nuclei_segmentation = channel.empty()
     if (run_nuclei_resegmentation) {
         def ch_nuclei_segmentation_method = channel.value(nuclei_segmentation_method)
-        NUCLEI_RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_nuclei_segmentation_method)
+        NUCLEI_RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_nuclei_segmentation_method, [nuclei_segmentation_method])
         ch_nuclei_segmentation = NUCLEI_RESEGMENTATION.out.segmentation_result.map { meta, nuclei_file -> tuple(meta.sample_id ?: meta.id, file(nuclei_file, checkIfExists: true)) }
     }
 
@@ -157,24 +170,40 @@ workflow {
     XENIUMRANGER_IMPORT_SEGMENTATION(ch_for_xenium_ranger)
     def ch_resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
 
-    def run_spatialdata_export_after = params.run_qc || !params.segmentation_only || params.export_spatialdata
     if (params.run_qc) {
         QC_AFTER_RESEG(ch_resegmented_bundles)
-        ch_spatialdata_after_anndata_zarr = QC_AFTER_RESEG.out.anndata_zarr
-    }
-    else if (run_spatialdata_export_after) {
-        SPATIALDATA_EXPORT_AFTER_STANDALONE(ch_resegmented_bundles)
-        ch_spatialdata_after_anndata_zarr = SPATIALDATA_EXPORT_AFTER_STANDALONE.out.anndata_zarr
-    }
-    else {
-        log.info("Skipping SPATIALDATA_EXPORT_AFTER because it is not required by QC, TERRA, or --export_spatialdata.")
     }
 
-    if (!params.segmentation_only) {
-        TERRA(ch_spatialdata_after_anndata_zarr)
+    if (run_terra || export_spatialdata || run_nichecompass) {
+        def ch_resegmented_bundles_to_h5ad = ch_resegmented_bundles.map { meta, bundle -> tuple(meta, bundle, export_spatialdata) }
+        SPATIALDATA_XENIUMBUNDLE(ch_resegmented_bundles_to_h5ad)
+        def ch_exported_h5ad = SPATIALDATA_XENIUMBUNDLE.out.h5ad
+        if (run_terra) {
+            SPATIAL_TERRA(ch_exported_h5ad)
+        }
+        else {
+            log.info("Skipping TERRA because --run_terra is false.")
+        }
+        if (run_nichecompass) {
+            def missing_nichecompass_params = ["cell_type_key", "sample_key", "counts_key", "spatial_key"].findAll { key -> !params[key] }
+            if (missing_nichecompass_params) {
+                error("Missing NicheCompass parameter(s): --${missing_nichecompass_params.join(', --')}. Required when --run_nichecompass true.")
+            }
+            def ch_nichecompass_input = ch_exported_h5ad.map { meta, h5ad ->
+                tuple(
+                    meta,
+                    h5ad,
+                    params.cell_type_key,
+                    params.sample_key,
+                    params.counts_key,
+                    params.spatial_key,
+                )
+            }
+            NICHECOMPASS(ch_nichecompass_input)
+        }
     }
     else {
-        log.info("Skipping TERRA because --segmentation_only is set.")
+        log.info("Skipping SPATIALDATA_XENIUMBUNDLE, TERRA, and NICHECOMPASS because --run_terra, --export_spatialdata, and --run_nichecompass are false.")
     }
 }
 
@@ -195,23 +224,24 @@ workflow RUN_TANGRAM {
 }
 
 workflow RUN_PALOM {
-    // def image_list = channel.from(
-    //         file(params.manifest, checkIfExists: true).splitCsv(header: true)
-    //     )
-    //     .map { line ->
-    //         [
-    //             ["id": line.id],
-    //             file(line.ref_image, checkIfExists: true),
-    //             file(line.moving_image, checkIfExists: true),
-    //         ]
-    //     }
-    image_list = channel.of(
-        [
-            ["id": "example"],
-            file(params.ref_image, checkIfExists: true),
-            file(params.moving_image, checkIfExists: true),
-        ]
-    )
+    image_list = channel.from(
+            file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep ? params.manifest_sep : ",")
+        )
+        .map { line ->
+            if (line.containsKey('HE') && line.HE) {
+                def xenium_exp = file(line.xenium_exp, checkIfExists: true)
+                return [
+                    ["id": line.id ?: xenium_exp.getBaseName()],
+                    file("${xenium_exp}/${params.default_image_file_path}", checkIfExists: true),
+                    file(line.HE, checkIfExists: true),
+                ]
+            }
+            [
+                ["id": line.id],
+                file(line.ref_image, checkIfExists: true),
+                file(line.moving_image, checkIfExists: true),
+            ]
+        }
     SPATIAL_SCRAFTPALOM(image_list)
 }
 
@@ -242,7 +272,7 @@ workflow RUN_TERRA {
                 file(line.anndata, checkIfExists: true),
             ]
         }
-    TERRA(anndata_list)
+    SPATIAL_TERRA(anndata_list)
 }
 
 workflow RUN_SEGGER_PREDICT {

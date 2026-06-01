@@ -8,27 +8,6 @@ include { XENIUM_INTEGRATE } from "../modules/local/integrate_analysis/main.nf"
 include { XENIUM_INTEGRATE_WITH_TYPE as INTEGRATE_H5AD } from "../modules/local/integrate_analysis/main.nf"
 include { XENIUM_INTEGRATE_WITH_TYPE as INTEGRATE_SPATIALDATA } from "../modules/local/integrate_analysis/main.nf"
 
-// -------------------- Params --------------------
-params.bundle = params.bundle ?: null
-params.outdir = params.outdir ?: "results"
-params.ref_h5ad = params.ref_h5ad ?: null
-
-params.add_imputed_genes = params.add_imputed_genes != null ? params.add_imputed_genes : true
-params.add_celltypes = params.add_celltypes != null ? params.add_celltypes : true
-params.save_format = params.save_format ?: "h5ad"
-// h5ad | spatialdata | both
-
-// Tangram parameters with defaults
-params.cell_type_label = params.cell_type_label ?: 'cell_type'
-params.tangram_mode = params.tangram_mode ?: 'cells'
-params.tangram_cluster_label = params.tangram_cluster_label ?: ''
-params.tangram_device = params.tangram_device ?: 'cuda:0'
-params.tangram_num_epochs = params.tangram_num_epochs ?: 1000
-params.tangram_learning_rate = params.tangram_learning_rate ?: 0.1
-params.tangram_subsample = params.tangram_subsample ?: false
-params.tangram_max_cells = params.tangram_max_cells ?: 10000
-params.tangram_subsample_seed = params.tangram_subsample_seed ?: 42
-
 // -------------------- Helper: create an empty markers file --------------------
 process MAKE_EMPTY_MARKERS {
   output:

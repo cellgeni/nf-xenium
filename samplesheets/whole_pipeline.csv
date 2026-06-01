@@ -1,2 +1,0 @@
-id,xenium_exp,segmentation,extra_spatial_modality,omero_id
-xenium_run_1,[path to xenium bundle],[path to segmentation label tif],[e.g. path to proteomics image tif],[OMERO image ID]

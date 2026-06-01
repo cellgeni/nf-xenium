@@ -296,7 +296,7 @@ def save_polygons_to_json(polygons, ROIs, filename):
 def main(sample_name, omero_image_id, omero_username, omero_password, out_folder,  
         xenium_bundle_path = None, save_images = False, pixelsize = 0.21, rot_angle = 0, flipX = False, flipY = False,  
         omero_host = "wsi-omero-prod-02.internal.sanger.ac.uk", column_name_x = 'x_centroid', column_name_y = 'y_centroid',
-        save_polygons = True, save_csv = True, overwrite_xenium_bundle = False):
+        save_polygons = True, save_csv = True):
     
     #initialization
 
@@ -324,13 +324,8 @@ def main(sample_name, omero_image_id, omero_username, omero_password, out_folder
             if save_csv:
                 path_csv = os.path.join(out_folder, sample_name + '.csv')
                 save_annotations_to_csv(annotations, path_csv, segmentation_table)
-            segmentation_table = add_annotations_to_table(segmentation_table, annotations)
-            if overwrite_xenium_bundle:
-                path_csv = os.path.join(out_folder, sample_name + '_cells.csv')
-                segmentation_table = segmentation_table.set_index('cell_id')
-                #segmentation_table.to_csv(path_csv)
-                segmentation_table.to_csv(segmentation_csv_path)
             if save_images:
+                segmentation_table = add_annotations_to_table(segmentation_table, annotations)
                 plot_small_image(segmentation_table, out_folder, sample_name, column_name_x, column_name_y)
             
         

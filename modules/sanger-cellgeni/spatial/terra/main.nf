@@ -39,6 +39,7 @@ process SPATIAL_TERRA {
 
     stub:
     def args = task.ext.args ?: ''
+    baseName = anndata.baseName
     out_folder = "${anndata.baseName}"
     """
     echo ${args}
@@ -49,7 +50,7 @@ process SPATIAL_TERRA {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        spatial: \$(run_terra.py --version)
+        spatial: "stub"
     END_VERSIONS
     """
 }
