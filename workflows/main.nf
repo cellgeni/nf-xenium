@@ -65,13 +65,13 @@ workflow RESEGMENTATION {
       tuple(meta + [id: "${meta.id}_${method_slug}", segmentation_method: method_slug], transcripts)
     }
 
-  ch_segger_result = channel.empty()
-  ch_proseg_result = channel.empty()
-  ch_baysor_segfree_result = channel.empty()
-  ch_cellpose_result = channel.empty()
-  ch_stardist_result = channel.empty()
-  ch_instanseg_result = channel.empty()
-  ch_baysor_run_result = channel.empty()
+  def ch_segger_result = channel.empty()
+  def ch_proseg_result = channel.empty()
+  def ch_baysor_segfree_result = channel.empty()
+  def ch_cellpose_result = channel.empty()
+  def ch_stardist_result = channel.empty()
+  def ch_instanseg_result = channel.empty()
+  def ch_baysor_run_result = channel.empty()
 
   if ("segger" in selected_method_set) {
     def ch_segger_bundles = ch_method_bundles.filter { meta, bundle -> meta.segmentation_method == "segger" }
