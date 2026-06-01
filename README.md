@@ -249,6 +249,32 @@ This should let you override the defaults without changing the pipeline logic.
 Please open an issue or contact the maintainers if you need to modify workflow
 or module code to complete a run.
 
+### Why did `PROSEG` or `PARQUET_TO_CSV` run out of memory or time?
+
+`PROSEG` and `PARQUET_TO_CSV` can require high memory and long running time for
+large Xenium bundles. If either process is killed or times out, increase memory
+and also request a longer-running queue in your run config:
+
+```groovy
+process {
+    withName: PROSEG {
+        memory = { 120.GB * (2 ** (task.attempt - 1)) }
+        time = '2.d'
+        queue = 'long'
+    }
+
+    withName: PARQUET_TO_CSV {
+        memory = { 160.GB * (2 ** (task.attempt - 1)) }
+        time = '2.d'
+        queue = 'long'
+    }
+}
+```
+
+Choose a queue and time limit that match your cluster. On Sanger FARM, longer
+time limits may require moving from `normal` to a longer queue such as `long` or
+`week`.
+
 ### Why did StarDist fail with `OSError: Unable to synchronously open file (file signature not found)`?
 
 This can happen when multiple StarDist tasks try to open the same file at the
