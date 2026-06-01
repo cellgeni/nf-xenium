@@ -9,7 +9,7 @@ workflow XENIUM_BUNDLE_INPUTS {
     if (!using_manifest && !using_single_bundle) {
         error("Provide --manifest for batch input or --xenium_bundle for a single-bundle run.")
     }
-
+    def ch_bundles
     if (using_single_bundle) {
         def xenium_exp = file(params.xenium_bundle, checkIfExists: true)
         def sample_id = params.sample_id ? params.sample_id.toString().trim() : xenium_exp.getBaseName()
