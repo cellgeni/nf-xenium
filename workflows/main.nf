@@ -37,7 +37,7 @@ params.baysor_config = []
 params.baysor_scale = 30
 // Tiled-segmentation params
 params.cell_diameters = [30]
-params.out_dir = "./results"
+params.out_dir = null
 params.export_spatialdata = false
 
 
