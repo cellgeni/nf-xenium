@@ -8,7 +8,7 @@ include { TANGRAM } from './workflows/tangram.nf'
 include { XENIUMRANGER_IMPORT_SEGMENTATION } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
 include { GEOJSON_PIXELSTOMICRONS } from './modules/local/geojson/pixelstomicrons/main.nf'
 include { SPATIALDATA_XENIUMBUNDLE } from './modules/local/spatialdata/xeniumbundle/main.nf'
-include { QC_BEFORE_RESEG ; QC_AFTER_RESEG } from './workflows/qc.nf'
+include { SEGTRAQ_QC_BEFORE_RESEG ; SEGTRAQ_QC_AFTER_RESEG ; MULTIQC_BEFORE_RESEG ; MULTIQC_AFTER_RESEG } from './workflows/qc.nf'
 include { MIRRORXENIUM } from './modules/local/mirrorxenium/main'
 include { XENIUM_BUNDLE_INPUTS } from './workflows/xenium_bundle_inputs.nf'
 
@@ -22,6 +22,12 @@ workflow {
     def run_nichecompass = params.run_nichecompass instanceof Boolean
         ? params.run_nichecompass
         : params.run_nichecompass.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+    def run_segtraqqc = params.run_segtraqqc instanceof Boolean
+        ? params.run_segtraqqc
+        : params.run_segtraqqc.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+    def run_multiqc = params.run_multiqc instanceof Boolean
+        ? params.run_multiqc
+        : params.run_multiqc.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
 
     XENIUM_BUNDLE_INPUTS()
     def ch_bundles = XENIUM_BUNDLE_INPUTS.out.bundles
@@ -84,9 +90,13 @@ workflow {
     def micron_based_segmentation_methods = ["proseg", "segger"]
     def pixel_based_nuclei_segmentation_methods = ["cellpose", "stardist", "instanseg"]
 
-    if (params.run_qc) {
-        log.info("Running QC steps before and after resegmentation.")
-        QC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label)
+    if (run_segtraqqc) {
+        log.info("Running SegTraq QC before and after resegmentation.")
+        SEGTRAQ_QC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label)
+    }
+    if (run_multiqc) {
+        log.info("Running MultiQC before and after resegmentation.")
+        MULTIQC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label)
     }
 
     RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_segmentation_methods, segmentation_methods)
@@ -178,8 +188,11 @@ workflow {
     XENIUMRANGER_IMPORT_SEGMENTATION(ch_for_xenium_ranger)
     def ch_resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
 
-    if (params.run_qc) {
-        QC_AFTER_RESEG(ch_resegmented_bundles)
+    if (run_segtraqqc) {
+        SEGTRAQ_QC_AFTER_RESEG(ch_resegmented_bundles)
+    }
+    if (run_multiqc) {
+        MULTIQC_AFTER_RESEG(ch_resegmented_bundles)
     }
 
     if (run_terra || export_spatialdata || run_nichecompass) {

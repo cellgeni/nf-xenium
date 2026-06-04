@@ -143,7 +143,8 @@ nextflow run main.nf \
 | `--cell_diameters` | `[30]` | Cell diameter setting for tiled segmentation. |
 | `--mirror` | `false` | Copy input bundles before processing. |
 | `--run_terra` | `false` | Export h5ad and run TERRA after Xenium Ranger import. WIP; only supported on Sanger FARM with `lsf,singularity` for now. |
-| `--run_qc` | `false` | Run pre- and post-resegmentation QC. |
+| `--run_segtraqqc` | `false` | Run pre- and post-resegmentation SegTraq QC. |
+| `--run_multiqc` | `false` | Run MultiQC on input bundles and post-Xenium Ranger bundles. |
 | `--export_spatialdata` | `false` | Export SpatialData after Xenium Ranger import. |
 | `--run_nichecompass` | `false` | Run NicheCompass on the exported h5ad files. Requires `--cell_type_key`, `--sample_key`, `--counts_key`, and `--spatial_key`. |
 | `--units` | inferred | Units passed to Xenium Ranger import segmentation. Override only when all imported segmentation files use the same explicit unit. |
@@ -187,6 +188,7 @@ outputs under a different root. Common output directories include:
 - `<method>_TERRA_output`
 - `<method>_segtraq_qc_prior`
 - `<method>_segtraq_qc_after`
+- `<method>_multiqc_bundles_prior`
 - `<method>_multiqc_after_xr`
 
 Nextflow work files are written to the default `work` directory unless `-w` is
