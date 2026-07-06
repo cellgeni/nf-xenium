@@ -16,3 +16,5 @@ pyproject.toml
 *out/
 .codex
 .claude
+.nf-test*
+.DS_Store
