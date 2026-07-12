@@ -22,18 +22,25 @@ workflow {
     def run_nichecompass = params.run_nichecompass instanceof Boolean
         ? params.run_nichecompass
         : params.run_nichecompass.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
-    def run_multiqc = params.run_multiqc instanceof Boolean
+    def run_qc = params.run_qc instanceof Boolean
+        ? params.run_qc
+        : params.run_qc.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+    def run_multiqc = (params.run_multiqc instanceof Boolean
         ? params.run_multiqc
-        : params.run_multiqc.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+        : params.run_multiqc.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]) || run_qc
     def valid_segtraq_metrics = ["baseline", "clustering_stability", "region_similarity", "volume"]
-    def raw_segtraq_metrics = params.containsKey('segtraq_metrics') && params.segtraq_metrics ? params.segtraq_metrics : []
-    def segtraq_metrics = raw_segtraq_metrics instanceof List
+    def raw_segtraq_metrics = params.containsKey('segtraq_metrics') && params.segtraq_metrics != null ? params.segtraq_metrics : []
+    def segtraq_metric_tokens = raw_segtraq_metrics instanceof List
         ? raw_segtraq_metrics
         : "${raw_segtraq_metrics}".split(',')
-    segtraq_metrics = segtraq_metrics
+    segtraq_metric_tokens = segtraq_metric_tokens
         .collect { metric -> "${metric}".trim().toLowerCase() }
-        .findAll { metric -> metric && !(metric in ["none", "false", "0"]) }
         .unique()
+    def segtraq_explicitly_disabled = segtraq_metric_tokens.any { metric -> metric in ["none", "false", "0"] }
+    def segtraq_metrics = segtraq_metric_tokens.findAll { metric -> metric && !(metric in ["none", "false", "0"]) }
+    if (run_qc && !segtraq_metrics && !segtraq_explicitly_disabled) {
+        segtraq_metrics = ["all"]
+    }
     if ("all" in segtraq_metrics) {
         segtraq_metrics = valid_segtraq_metrics
     }

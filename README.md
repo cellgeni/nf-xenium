@@ -143,7 +143,8 @@ nextflow run main.nf \
 | `--cell_diameters` | `[30]` | Cell diameter setting for tiled segmentation. |
 | `--mirror` | `false` | Copy input bundles before processing. |
 | `--run_terra` | `false` | Export h5ad and run TERRA after Xenium Ranger import. WIP; only supported on Sanger FARM with `lsf,singularity` for now. |
-| `--segtraq_metrics` | `[]` | SegTraQ metric groups to run before and after resegmentation. Leave empty to skip; use `all` or any of `baseline`, `clustering_stability`, `region_similarity`, `volume`. |
+| `--run_qc` | `false` | Run all QC outputs. Equivalent to `--run_multiqc true` plus `--segtraq_metrics all`, unless SegTraQ is explicitly disabled with `--segtraq_metrics none`. |
+| `--segtraq_metrics` | `[]` | SegTraQ metric groups to run before and after resegmentation. Leave empty to skip unless `--run_qc true`; use `all`, `none`, or any of `baseline`, `clustering_stability`, `region_similarity`, `volume`. |
 | `--run_multiqc` | `false` | Run MultiQC on input bundles and post-Xenium Ranger bundles. |
 | `--export_spatialdata` | `false` | Export SpatialData after Xenium Ranger import. |
 | `--run_nichecompass` | `false` | Run NicheCompass on the exported h5ad files. Requires `--cell_type_key`, `--sample_key`, `--counts_key`, and `--spatial_key`. |
