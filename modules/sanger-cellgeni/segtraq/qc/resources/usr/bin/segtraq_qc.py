@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import json
-import sys
+import logging
 import warnings
 
 import numpy as np
@@ -21,6 +21,7 @@ METRIC_ALIASES = {
     "volume": "volume",
 }
 METRIC_ORDER = ["baseline", "region_similarity", "volume", "clustering_stability"]
+LOGGER = logging.getLogger("segtraq_qc")
 
 
 def parse_args():
@@ -146,94 +147,162 @@ def _build_segtraq(sdata, args):
     )
 
 
+def _obs_columns(sdata, table_key):
+    return set(sdata.tables[table_key].obs.columns)
+
+
+def _log_added_obs_columns(before_columns, after_columns, metric_name):
+    added_columns = sorted(after_columns - before_columns)
+    if added_columns:
+        LOGGER.info("%s added obs column(s): %s", metric_name, ", ".join(added_columns))
+    else:
+        LOGGER.info("%s did not add new obs columns", metric_name)
+
+
 def _write_obs(sdata, table_key, path):
+    LOGGER.info("writing obs table to %s", path)
     sdata.tables[table_key].obs.to_csv(path)
 
 
 def _run_baseline(st, sdata, args):
+    LOGGER.info("running baseline metric group")
+    before_columns = _obs_columns(sdata, args.table_key)
+
+    LOGGER.info("running baseline metric: num_cells")
     num_cells = st.bl.num_cells()
+    LOGGER.info("running baseline metric: perc_unassigned_transcripts")
     perc_unassigned = st.bl.perc_unassigned_transcripts()
+    LOGGER.info("running baseline metric: transcripts_per_cell")
     st.bl.transcripts_per_cell()
+    LOGGER.info("running baseline metric: genes_per_cell")
     st.bl.genes_per_cell()
+    LOGGER.info("running baseline metric: mean_transcripts_per_gene_per_cell")
     st.bl.mean_transcripts_per_gene_per_cell()
+    LOGGER.info("running baseline metric: morphological_features")
     st.bl.morphological_features()
 
+    _log_added_obs_columns(before_columns, _obs_columns(sdata, args.table_key), "baseline")
     _write_obs(sdata, args.table_key, f"{args.prefix}_baseline_obs.csv")
     summary = {
         "num_cells": int(num_cells),
         "perc_unassigned_transcripts": float(perc_unassigned),
     }
-    with open(f"{args.prefix}_baseline_summary.json", "w") as fh:
+    summary_path = f"{args.prefix}_baseline_summary.json"
+    LOGGER.info("writing baseline summary to %s", summary_path)
+    with open(summary_path, "w") as fh:
         json.dump(summary, fh, indent=2)
+    LOGGER.info(
+        "finished baseline metric group: num_cells=%s, perc_unassigned_transcripts=%s",
+        int(num_cells),
+        float(perc_unassigned),
+    )
 
 
 def _run_region_similarity(st, sdata, args):
+    LOGGER.info("running region_similarity metric group")
+    before_columns = _obs_columns(sdata, args.table_key)
     nsk = _none_or_str(args.nucleus_shapes_key)
     if nsk is not None:
+        LOGGER.info("running region_similarity metric: similarity_nucleus_cytoplasm")
         try:
             st.rs.similarity_nucleus_cytoplasm()
         except (AssertionError, ValueError) as exc:
+            LOGGER.warning("similarity_nucleus_cytoplasm skipped: %s", exc)
             warnings.warn(f"similarity_nucleus_cytoplasm skipped: {exc}")
+    else:
+        LOGGER.info("skipping similarity_nucleus_cytoplasm because nucleus_shapes_key is None")
+    LOGGER.info("running region_similarity metric: similarity_border_neighborhood")
     try:
         st.rs.similarity_border_neighborhood()
     except (KeyError, ValueError) as exc:
+        LOGGER.warning("similarity_border_neighborhood skipped: %s", exc)
         warnings.warn(f"similarity_border_neighborhood skipped: {exc}")
+    _log_added_obs_columns(before_columns, _obs_columns(sdata, args.table_key), "region_similarity")
     _write_obs(sdata, args.table_key, f"{args.prefix}_region_similarity_obs.csv")
+    LOGGER.info("finished region_similarity metric group")
 
 
 def _run_volume(st, sdata, args):
+    LOGGER.info("running volume metric group")
+    before_columns = _obs_columns(sdata, args.table_key)
     if _none_or_str(args.points_z_key) is not None:
+        LOGGER.info("running volume metric: similarity_top_bottom")
         st.vl.similarity_top_bottom(q=args.z_quantile)
+    else:
+        LOGGER.info("skipping similarity_top_bottom because points_z_key is None")
+    _log_added_obs_columns(before_columns, _obs_columns(sdata, args.table_key), "volume")
     _write_obs(sdata, args.table_key, f"{args.prefix}_volume_similarity_obs.csv")
+    LOGGER.info("finished volume metric group")
 
 
 def _run_clustering_stability(st, sdata, args):
+    LOGGER.info("running clustering_stability metric group")
+    before_columns = _obs_columns(sdata, args.table_key)
     adata = sdata.tables[args.table_key]
     x = adata.X
     cell_totals = np.asarray(x.sum(axis=1)).flatten() if hasattr(x, "sum") else np.array(x).sum(axis=1)
     expressed_mask = cell_totals > 0
     n_expressed = int(expressed_mask.sum())
+    LOGGER.info(
+        "clustering_stability found %s/%s cells with non-zero expression",
+        n_expressed,
+        adata.n_obs,
+    )
 
     connectedness = silhouette = ari = None
 
     if n_expressed < 10:
-        print(
-            f"WARNING: only {n_expressed} cells have non-zero expression; skipping clustering.",
-            file=sys.stderr,
-        )
+        LOGGER.warning("only %s cells have non-zero expression; skipping clustering", n_expressed)
     else:
         if n_expressed < adata.n_obs:
+            LOGGER.info("filtering clustering_stability input to non-zero-expression cells")
             sdata.tables[args.table_key] = adata[expressed_mask].copy()
         adata = sdata.tables[args.table_key]
 
+        LOGGER.info("normalizing and log-transforming clustering_stability input")
         sc.pp.normalize_total(adata)
         sc.pp.log1p(adata)
+        LOGGER.info("computing PCA, neighbors, UMAP, and Leiden clustering")
         sc.pp.pca(adata, n_comps=min(args.n_pcs, adata.n_vars - 1, adata.n_obs - 1))
         sc.pp.neighbors(adata, n_neighbors=min(args.n_neighbors, adata.n_obs - 1))
         sc.tl.umap(adata)
         sc.tl.leiden(adata, resolution=args.leiden_resolution, flavor="igraph", n_iterations=2)
 
+        LOGGER.info("running clustering_stability metric: cluster_connectedness")
         connectedness = st.cs.cluster_connectedness()
+        LOGGER.info("running clustering_stability metric: silhouette_score")
         silhouette = st.cs.silhouette_score()
+        LOGGER.info("running clustering_stability metric: adjusted_rand_index")
         ari = st.cs.adjusted_rand_index()
+        LOGGER.info("running clustering_stability metric: purity")
         st.cs.purity()
 
+    _log_added_obs_columns(before_columns, _obs_columns(sdata, args.table_key), "clustering_stability")
     _write_obs(sdata, args.table_key, f"{args.prefix}_clustering_stability_obs.csv")
     metrics = {
         "cluster_connectedness": float(connectedness) if connectedness is not None else None,
         "silhouette_score": float(silhouette) if silhouette is not None else None,
         "adjusted_rand_index": float(ari) if ari is not None else None,
     }
-    with open(f"{args.prefix}_clustering_stability_metrics.json", "w") as fh:
+    metrics_path = f"{args.prefix}_clustering_stability_metrics.json"
+    LOGGER.info("writing clustering_stability summary metrics to %s", metrics_path)
+    with open(metrics_path, "w") as fh:
         json.dump(metrics, fh, indent=2)
+    LOGGER.info("finished clustering_stability metric group")
 
 
 def main():
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
     args = parse_args()
     metrics = _parse_metrics(args.metrics)
     if not metrics:
         raise SystemExit("No SegTraQ metric groups selected.")
 
+    LOGGER.info("selected SegTraQ metric group(s): %s", ", ".join(metrics))
+    LOGGER.info("reading Xenium bundle from %s", args.xenium_dir)
     sdata = spatialdata_io.xenium(
         args.xenium_dir,
         cells_as_circles=False,
@@ -241,8 +310,11 @@ def main():
         nucleus_labels=False,
         morphology_mip=False,
     )
+    LOGGER.info("finished reading Xenium bundle")
 
+    LOGGER.info("building SegTraQ object")
     st = _build_segtraq(sdata, args)
+    LOGGER.info("filtering control and low-quality transcripts with min_qv=%s", args.min_qv)
     st.filter_control_and_low_quality_transcripts(min_qv=_parse_min_qv(args.min_qv))
 
     if "baseline" in metrics:
@@ -253,6 +325,7 @@ def main():
         _run_volume(st, sdata, args)
     if "clustering_stability" in metrics:
         _run_clustering_stability(st, sdata, args)
+    LOGGER.info("finished SegTraQ QC")
 
 
 if __name__ == "__main__":
