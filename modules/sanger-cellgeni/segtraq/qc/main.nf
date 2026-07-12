@@ -40,8 +40,8 @@ process SEGTRAQ_QC {
     stub:
     prefix = task.ext.prefix ?: "${meta.id}"
     def metricList = metrics instanceof List
-        ? metrics.collect { "${it}".trim().toLowerCase() }
-        : "${metrics}".split(',').collect { it.trim().toLowerCase() }
+        ? metrics.collect { metric -> "${metric}".trim().toLowerCase() }
+        : "${metrics}".split(',').collect { metric -> metric.trim().toLowerCase() }
     if (metricList.contains('all')) {
         metricList = ['baseline', 'clustering_stability', 'region_similarity', 'volume']
     }
