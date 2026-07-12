@@ -6,7 +6,7 @@ baysor_prior_method: "cellpose"
 cell_diameters: 30
 default_transcript_file_name: "transcripts.parquet"
 default_image_file_path: "morphology_focus/ch0000_dapi.ome.tif"
-//baysor_config: ["baysor_config.toml", "baysor_config.toml"]
-run_segtraqqc: false
+#baysor_config: ["baysor_config.toml", "baysor_config.toml"]
+#segtraq_metrics: ["baseline", "clustering_stability", "region_similarity", "volume"]
 run_multiqc: false
 mirror: true

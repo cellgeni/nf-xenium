@@ -22,12 +22,25 @@ workflow {
     def run_nichecompass = params.run_nichecompass instanceof Boolean
         ? params.run_nichecompass
         : params.run_nichecompass.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
-    def run_segtraqqc = params.run_segtraqqc instanceof Boolean
-        ? params.run_segtraqqc
-        : params.run_segtraqqc.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
     def run_multiqc = params.run_multiqc instanceof Boolean
         ? params.run_multiqc
         : params.run_multiqc.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+    def valid_segtraq_metrics = ["baseline", "clustering_stability", "region_similarity", "volume"]
+    def raw_segtraq_metrics = params.containsKey('segtraq_metrics') && params.segtraq_metrics ? params.segtraq_metrics : []
+    def segtraq_metrics = raw_segtraq_metrics instanceof List
+        ? raw_segtraq_metrics
+        : "${raw_segtraq_metrics}".split(',')
+    segtraq_metrics = segtraq_metrics
+        .collect { metric -> "${metric}".trim().toLowerCase() }
+        .findAll { metric -> metric && !(metric in ["none", "false", "0"]) }
+        .unique()
+    if ("all" in segtraq_metrics) {
+        segtraq_metrics = valid_segtraq_metrics
+    }
+    def invalid_segtraq_metrics = segtraq_metrics.findAll { metric -> !(metric in valid_segtraq_metrics) }
+    if (invalid_segtraq_metrics) {
+        error("SegTraQ metric(s) '${invalid_segtraq_metrics.join(', ')}' not recognised. Please choose one or more of: ${valid_segtraq_metrics.join(', ')}, or 'all'.")
+    }
 
     XENIUM_BUNDLE_INPUTS()
     def ch_bundles = XENIUM_BUNDLE_INPUTS.out.bundles
@@ -90,9 +103,9 @@ workflow {
     def micron_based_segmentation_methods = ["proseg", "segger"]
     def pixel_based_nuclei_segmentation_methods = ["cellpose", "stardist", "instanseg"]
 
-    if (run_segtraqqc) {
-        log.info("Running SegTraq QC before and after resegmentation.")
-        SEGTRAQ_QC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label)
+    if (segtraq_metrics) {
+        log.info("Running SegTraq QC before and after resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
+        SEGTRAQ_QC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label, segtraq_metrics.join(','))
     }
     if (run_multiqc) {
         log.info("Running MultiQC before and after resegmentation.")
@@ -188,8 +201,8 @@ workflow {
     XENIUMRANGER_IMPORT_SEGMENTATION(ch_for_xenium_ranger)
     def ch_resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
 
-    if (run_segtraqqc) {
-        SEGTRAQ_QC_AFTER_RESEG(ch_resegmented_bundles)
+    if (segtraq_metrics) {
+        SEGTRAQ_QC_AFTER_RESEG(ch_resegmented_bundles, segtraq_metrics.join(','))
     }
     if (run_multiqc) {
         MULTIQC_AFTER_RESEG(ch_resegmented_bundles)
