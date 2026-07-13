@@ -269,13 +269,13 @@ def _run_clustering_stability(st, sdata, args):
         sc.tl.leiden(adata, resolution=args.leiden_resolution, flavor="igraph", n_iterations=2)
 
         LOGGER.info("running clustering_stability metric: cluster_connectedness")
-        connectedness = st.cs.cluster_connectedness()
+        connectedness = st.cs.cluster_connectedness(use_weights=True, leiden_kwargs={"flavor": "igraph"})
         LOGGER.info("running clustering_stability metric: silhouette_score")
-        silhouette = st.cs.silhouette_score()
+        silhouette = st.cs.silhouette_score(leiden_kwargs={"flavor": "igraph"})
         LOGGER.info("running clustering_stability metric: adjusted_rand_index")
-        ari = st.cs.adjusted_rand_index()
+        ari = st.cs.adjusted_rand_index(leiden_kwargs={"flavor": "igraph"})
         LOGGER.info("running clustering_stability metric: purity")
-        st.cs.purity()
+        st.cs.purity(leiden_kwargs={"flavor": "igraph"})
 
     _log_added_obs_columns(before_columns, _obs_columns(sdata, args.table_key), "clustering_stability")
     _write_obs(sdata, args.table_key, f"{args.prefix}_clustering_stability_obs.csv")
