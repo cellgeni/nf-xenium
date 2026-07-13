@@ -6,7 +6,6 @@
 
 include { PROSEG } from './../../modules/nf-core/proseg/proseg/main'
 include { PROSEG_TO_BAYSOR } from './../../modules/nf-core/proseg/proseg_to_baysor/main'
-include { PARQUET_TO_CSV } from './../../modules/local/spatialconverter/parquet_to_csv/main'
 include { GEOJSON_FEATURECOLLECTION } from './../../modules/local/geojson/featurecollection/main'
 include { XENIUMRANGER_IMPORT_SEGMENTATION } from './../../modules/nf-core/xeniumranger/import-segmentation/main'
 
@@ -20,18 +19,11 @@ workflow PROSEG_PRESET_PROSEG2BAYSOR {
     ch_versions = channel.empty()
     ch_coordinate_space = channel.value("microns")
 
-    // run parquet-to-csv
-    PARQUET_TO_CSV(
-        ch_transcripts_parquet,
-        ".gz",
-    )
-    ch_versions = ch_versions.mix(PARQUET_TO_CSV.out.versions)
-
     // run proseg with the xenium format
     PROSEG(
-        PARQUET_TO_CSV.out.transcripts_csv,
+        ch_transcripts_parquet,
         "xenium",
-        ["parquet", "csv", "csv"],
+        ["parquet", "csv", "mtx.gz"],
     )
     ch_versions = ch_versions.mix(PROSEG.out.versions)
 
