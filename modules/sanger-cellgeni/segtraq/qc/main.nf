@@ -32,7 +32,7 @@ process SEGTRAQ_QC {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        segtraq: \$(pip show segtraq | grep "^Version" | sed 's/Version: //')
+        segtraq: \$(uv pip show segtraq | grep "^Version" | sed 's/Version: //')
         segtraq_qc: \$(python3 ${moduleDir}/resources/usr/bin/segtraq_qc.py --version)
     END_VERSIONS
     """
