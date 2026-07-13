@@ -113,10 +113,14 @@ workflow {
     if (segtraq_metrics) {
         log.info("Running SegTraq QC before and after resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
         SEGTRAQ_QC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label, segtraq_metrics.join(','))
+    } else {
+        log.info("Skipping SegTraq QC because --segtraq_metrics is empty.")
     }
     if (run_multiqc) {
         log.info("Running MultiQC before and after resegmentation.")
         MULTIQC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label)
+    }else {
+        log.info("Skipping MultiQC because --run_multiqc is false.")
     }
 
     RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_segmentation_methods, segmentation_methods)
