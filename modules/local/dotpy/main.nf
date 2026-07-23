@@ -2,8 +2,6 @@ process DOTPY_GPU {
     tag "$meta.id"
     label 'process_gpu'
 
-    container "docker.io/cellgeni/dotpy:latest"
-
     input:
     tuple val(meta), path(sc_adata), path(sp_adata)
 
@@ -18,12 +16,14 @@ process DOTPY_GPU {
     script:
     def args   = task.ext.args   ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
+    def no_h5ad  = task.ext.no_h5ad  ? '--no-h5ad'  : ''
+    def no_plots = task.ext.no_plots ? '--no-plots' : ''
     """
-    run_dot_cli.py \\
+    ${moduleDir}/bin/run_dot_cli.py \\
         --ref ${sc_adata} \\
         --spatial ${sp_adata} \\
-        --no-h5ad \\
-        --no-plots \\
+        ${no_h5ad} \\
+        ${no_plots} \\
         --output ${prefix} \\
         --output-dir . \\
         $args
@@ -47,8 +47,6 @@ process DOTPY {
     tag "$meta.id"
     label 'process_normal'
 
-    container "docker.io/cellgeni/dotpy:latest"
-
     input:
     tuple val(meta), path(sc_adata), path(sp_adata)
 
@@ -63,12 +61,14 @@ process DOTPY {
     script:
     def args   = task.ext.args   ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
+    def no_h5ad  = task.ext.no_h5ad  ? '--no-h5ad'  : ''
+    def no_plots = task.ext.no_plots ? '--no-plots' : ''
     """
-    run_dot_cli.py \\
+    ${moduleDir}/bin/run_dot_cli.py \\
         --ref ${sc_adata} \\
         --spatial ${sp_adata} \\
-        --no-h5ad \\
-        --no-plots \\
+        ${no_h5ad} \\
+        ${no_plots} \\
         --output ${prefix} \\
         --output-dir . \\
         $args

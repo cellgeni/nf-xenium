@@ -310,12 +310,12 @@ workflow RUN_SEGGER_PREDICT {
     SEGGER_PREDICT(ch_bundles)
 }
 
-workflow {
-    if (!params.input) {
+workflow RUN_DOTPY {
+    if (!params.manifest) {
         error "Please provide a samplesheet with --input <samplesheet.csv>"
     }
 
-    ch_input = Channel.fromPath(params.input, checkIfExists: true)
+    ch_input = Channel.fromPath(params.manifest, checkIfExists: true)
         .splitCsv(header: true)
         .map { row ->
             tuple(
@@ -325,7 +325,7 @@ workflow {
             )
         }
 
-    if (params.gpu) {
+    if (params.dotpy.use_gpu) {
         DOTPY_GPU(ch_input)
     } else {
         DOTPY(ch_input)

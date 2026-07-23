@@ -56,7 +56,7 @@ output:
       pattern: "versions.yml"
 
 authors:
-  - "@yc6"
+  - "Yinshui Chang: yc6@sanger.ac.uk"
 
 ext_args:
   description: |
