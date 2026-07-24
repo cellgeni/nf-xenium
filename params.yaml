@@ -1,0 +1,12 @@
+manifest: "./samplesheets/xenium_exp.csv"
+manifest_sep: ","
+segmentation_methods: ["proseg"]
+nuclei_segmentation_method: "stardist"
+baysor_prior_method: "cellpose"
+cell_diameters: 30
+default_transcript_file_name: "transcripts.parquet"
+default_image_file_path: "morphology_focus/ch0000_dapi.ome.tif"
+//baysor_config: ["baysor_config.toml", "baysor_config.toml"]
+run_segtraqqc: false
+run_multiqc: false
+mirror: true

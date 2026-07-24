@@ -1,6 +1,5 @@
 process PROSEG {
     tag "${meta.id}"
-    label 'process_high'
 
     conda "${moduleDir}/environment.yml"
     container "${workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container
@@ -57,6 +56,7 @@ process PROSEG {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}-"
     """
+    mkdir -p ${prefix}output.zarr
     echo | gzip > ${prefix}cell-metadata.${cell_metadata_fmt}
     echo | gzip > ${prefix}cell-polygons.geojson.gz
     echo | gzip > ${prefix}cell-polygons-layers.geojson.gz
@@ -66,7 +66,7 @@ process PROSEG {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        proseg: \$(proseg --version | sed "s/proseg //")
+        proseg: "stub"
     END_VERSIONS
     """
 }

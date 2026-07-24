@@ -14,4 +14,7 @@ trace*
 .python-version
 pyproject.toml
 *out/
-*.codex
+.codex
+.claude
+.nf-test*
+.DS_Store

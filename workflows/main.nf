@@ -1,17 +1,20 @@
-include { XENIUMRANGER_IMPORT_SEGMENTATION } from '../modules/nf-core/xeniumranger/import-segmentation/main.nf'
 include { SEGGER_CREATE_TRAIN_PREDICT } from '../subworkflows/local/segger_create_train_predict'
 include { NICHECOMPASS } from '../subworkflows/sanger-cellgeni/nichecompass/main'
-include { TILED_SEGMENTATION } from '../subworkflows/sanger-cellgeni/tiled_segmentation/main'
+include {
+  TILED_SEGMENTATION as TILED_SEGMENTATION_CELLPOSE ;
+  TILED_SEGMENTATION as TILED_SEGMENTATION_INSTANSEG ;
+  TILED_SEGMENTATION as TILED_SEGMENTATION_BAYSOR_RUN
+} from '../subworkflows/sanger-cellgeni/tiled_segmentation/main'
 include { PROSEG_PRESET_PROSEG2BAYSOR } from '../subworkflows/local/proseg_subprocess.nf'
 include { TERRA } from '../subworkflows/sanger-cellgeni/terra/main'
-include { SPATIALDATA_EXPORT } from '../modules/sanger-cellgeni/spatialdata/export/main'
-include { MULTIQC as MULTIQC_INPUT_BUNDLES } from '../modules/nf-core/multiqc/main'
-include { MULTIQC as MULTIQC_AFTER_XR } from '../modules/nf-core/multiqc/main'
-include { SEGTRAQ_QC as SEGTRAQ_QC_BEFORE } from '../subworkflows/sanger-cellgeni/segtraq_qc/main'
-include { SEGTRAQ_QC as SEGTRAQ_QC_AFTER  } from '../subworkflows/sanger-cellgeni/segtraq_qc/main'
+include { SEGGER_PREDICT } from '../subworkflows/sanger-cellgeni/segger_predict/main'
+include { BAYSOR_RUN as BAYSOR_RUN_SEGFREE ; BAYSOR_RUN as BAYSOR_RUN_WITH_PRIOR } from '../modules/local/baysor/run/main'
+
 include { COPY_XENIUM_BUNDLE } from '../modules/local/copy_xenium_bundle/main'
 include { OMERO_ANNOT_XENIUM } from '../modules/local/omero_annot_xenium/main'
 include { XENIUM_INTEGRATE } from '../modules/local/integrate_analysis/main'
+include { RASTERIO_RASTERIZE } from '../modules/sanger-cellgeni/rasterio/rasterize/main'
+include { STARDIST } from '../modules/sanger-cellgeni/stardist/main'
 
 
 // Define workflow input params
@@ -23,88 +26,122 @@ params.nuclei = []
 params.cells = []
 params.transcript_assignment = []
 params.viz_polygons = []
-params.units = null
 // "microns" or "pixels"
 params.default_transcript_file_name = "transcripts.parquet"
 params.default_image_file_path = "morphology_focus/morphology_focus_0000.ome.tif"
 params.manifest_sep = ","
-params.segmentation_method = "proseg"
-params.segmentation_only = true
+params.segmentation_methods = ["proseg"]
+params.units = params.containsKey('units') && params.units ? params.units : null
+params.baysor_prior_method = "cellpose"
+params.baysor_config = []
+params.baysor_scale = 30
 // Tiled-segmentation params
 params.cell_diameters = [30]
-params.out_dir = "./results"
+params.out_dir = null
 params.export_spatialdata = false
 
 
-workflow DEFAULT_WORKFLOW {
+workflow RESEGMENTATION {
   take:
   ch_transcripts
   ch_bundles
+  methods
+  selected_methods
 
   main:
-  MULTIQC_INPUT_BUNDLES(
-    ch_bundles
-      .map { _meta, bundle -> bundle }
-      .collect()
-      .map { files -> tuple([id: 'multiqc_input_bundles'], files, [], [], [], []) }
-  )
-  SEGTRAQ_QC_BEFORE(ch_bundles)
+  def selected_method_set = selected_methods.collect { method -> "${method}".trim().toLowerCase() } as Set
 
-  def segmentation_result
-  if (params.segmentation_method?.toLowerCase() == "segger") {
-    SEGGER_CREATE_TRAIN_PREDICT(ch_bundles, ch_transcripts)
-    segmentation_result = SEGGER_CREATE_TRAIN_PREDICT.out.cell_boundaries
-  }
-  else if (params.segmentation_method?.toLowerCase() == "proseg") {
-    PROSEG_PRESET_PROSEG2BAYSOR(ch_bundles, ch_transcripts)
-    segmentation_result = PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons
-  }
-  else if (params.segmentation_method?.toLowerCase() in ["cellpose", "stardist", "instanseg"]) {
-    def ch_images = channel.from(file(params.bundles_csv, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep))
-      .map { line ->
-        [
-          ["id": line.id],
-          file(line.xenium_exp + params.default_image_file_path, checkIfExists: true),
-        ]
-      }
-    TILED_SEGMENTATION(ch_images, params.segmentation_method?.toUpperCase())
-    segmentation_result = TILED_SEGMENTATION.out.geojson
-  }
-  else {
-    error("Segmentation method '${params.segmentation_method}' not recognised. Please choose either 'segger', 'proseg', or one of 'cellpose', 'stardist', or 'instanseg'.")
-  }
-  for_xenium_ranger = ch_bundles
-    .combine(segmentation_result, by: 0)
-    .map { meta, bundle, nuclei ->
-      [
-        meta,
-        file(bundle, checkIfExists: true),
-        params.transcript_assignment,
-        params.viz_polygons,
-        file(nuclei, checkIfExists: true),
-        params.cells ? file(params.cells, checkIfExists: true) : [],
-        params.coordinate_transform,
-        params.units,
-      ]
+  def ch_method_bundles = methods
+    .combine(ch_bundles)
+    .map { method, meta, bundle ->
+      def method_slug = "${method}".trim().toLowerCase()
+      tuple(meta + [id: "${meta.id}_${method_slug}", segmentation_method: method_slug], bundle)
     }
-  // Create the input tuple for the process
-  XENIUMRANGER_IMPORT_SEGMENTATION(for_xenium_ranger)
-  SEGTRAQ_QC_AFTER(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
-  MULTIQC_AFTER_XR(
-    XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
-      .map { _meta, out -> out }
-      .collect()
-      .map { files -> tuple([id: 'multiqc_after_xr'], files, [], [], [], []) }
-  )
-  if (params.export_spatialdata) {
-    SPATIALDATA_EXPORT(XENIUMRANGER_IMPORT_SEGMENTATION.out.outs)
+
+  def ch_method_transcripts = methods
+    .combine(ch_transcripts)
+    .map { method, meta, transcripts ->
+      def method_slug = "${method}".trim().toLowerCase()
+      tuple(meta + [id: "${meta.id}_${method_slug}", segmentation_method: method_slug], transcripts)
+    }
+
+  def ch_segger_result = channel.empty()
+  def ch_proseg_result = channel.empty()
+  def ch_baysor_segfree_result = channel.empty()
+  def ch_cellpose_result = channel.empty()
+  def ch_stardist_result = channel.empty()
+  def ch_instanseg_result = channel.empty()
+  def ch_baysor_run_result = channel.empty()
+
+  if ("segger" in selected_method_set) {
+    def ch_segger_bundles = ch_method_bundles.filter { meta, bundle -> meta.segmentation_method == "segger" }
+    SEGGER_PREDICT(ch_segger_bundles)
+    ch_segger_result = SEGGER_PREDICT.out.geojson
   }
-  if (!params.segmentation_only) {
-    TERRA(SPATIALDATA_EXPORT.out.anndata)
+
+  if ("proseg" in selected_method_set) {
+    def ch_proseg_bundles = ch_method_bundles.filter { meta, bundle -> meta.segmentation_method == "proseg" }
+    def ch_proseg_transcripts = ch_method_transcripts.filter { meta, transcripts -> meta.segmentation_method == "proseg" }
+    PROSEG_PRESET_PROSEG2BAYSOR(ch_proseg_bundles, ch_proseg_transcripts)
+    ch_proseg_result = PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons
   }
-  else {
-    log.info("Skipping TERRA because --segmentation_only is set.")
+
+  if ("baysor_segfree" in selected_method_set) {
+    def ch_baysor_segfree_transcripts = ch_method_transcripts.filter { meta, transcripts -> meta.segmentation_method == "baysor_segfree" }
+    def ch_baysor_segfree_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
+    BAYSOR_RUN_SEGFREE(ch_baysor_segfree_transcripts, [], ch_baysor_segfree_config, params.baysor_scale ?: 30)
+    ch_baysor_segfree_result = BAYSOR_RUN_SEGFREE.out.segmentation
   }
+
+  if ("cellpose" in selected_method_set) {
+    def ch_cellpose_images = ch_method_bundles
+      .filter { meta, bundle -> meta.segmentation_method == "cellpose" }
+      .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
+    TILED_SEGMENTATION_CELLPOSE(ch_cellpose_images, "CELLPOSE")
+    ch_cellpose_result = TILED_SEGMENTATION_CELLPOSE.out.geojson
+  }
+
+  if ("stardist" in selected_method_set) {
+    def ch_stardist_images = ch_method_bundles
+      .filter { meta, bundle -> meta.segmentation_method == "stardist" }
+      .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
+    STARDIST(ch_stardist_images)
+    ch_stardist_result = STARDIST.out.geojson
+  }
+
+  if ("instanseg" in selected_method_set) {
+    def ch_instanseg_images = ch_method_bundles
+      .filter { meta, bundle -> meta.segmentation_method == "instanseg" }
+      .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
+    TILED_SEGMENTATION_INSTANSEG(ch_instanseg_images, "INSTANSEG")
+    ch_instanseg_result = TILED_SEGMENTATION_INSTANSEG.out.geojson
+  }
+
+  if ("baysor_run" in selected_method_set) {
+    def ch_baysor_run_images = ch_method_bundles
+      .filter { meta, bundle -> meta.segmentation_method == "baysor_run" }
+      .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
+    def ch_baysor_run_transcripts = ch_method_transcripts.filter { meta, transcripts -> meta.segmentation_method == "baysor_run" }
+    def baysor_run_tiled_method = params.baysor_prior_method?.toUpperCase()
+    TILED_SEGMENTATION_BAYSOR_RUN(ch_baysor_run_images, baysor_run_tiled_method)
+    RASTERIO_RASTERIZE(TILED_SEGMENTATION_BAYSOR_RUN.out.geojson.combine(ch_baysor_run_images, by: 0))
+    def ch_baysor_run_label_image = RASTERIO_RASTERIZE.out.label_image.map { _meta, label_img -> label_img }
+    def ch_baysor_run_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
+    BAYSOR_RUN_WITH_PRIOR(ch_baysor_run_transcripts, ch_baysor_run_label_image, ch_baysor_run_config, params.baysor_scale ?: 30)
+    ch_baysor_run_result = BAYSOR_RUN_WITH_PRIOR.out.polygons2d
+  }
+
+  segmentation_result = channel.empty()
+    .mix(ch_segger_result)
+    .mix(ch_proseg_result)
+    .mix(ch_baysor_segfree_result)
+    .mix(ch_cellpose_result)
+    .mix(ch_stardist_result)
+    .mix(ch_instanseg_result)
+    .mix(ch_baysor_run_result)
+
+  emit:
+  segmentation_result = segmentation_result // channel: [ val(meta), path(geojson) ]
 }
 
 
@@ -125,7 +162,7 @@ workflow INTEGRATE_ANALYSIS_OMERO {
   def meta = [id: sample_name]
 
   // Channel always carries: (meta, dataset_path, sample_name)
-  Channel.value(tuple(meta, xenium_bundle, sample_name)).set { ch_current_dataset }
+  ch_current_dataset = channel.value(tuple(meta, xenium_bundle, sample_name))
 
   // ---- OMERO block (copy -> annotate copy -> point ch_current_dataset to copy)
   if (params.omero_image_id) {
@@ -135,17 +172,16 @@ workflow INTEGRATE_ANALYSIS_OMERO {
 
     // COPY emits tuple(sample_name, copied_bundle_folder)
     COPY_XENIUM_BUNDLE.out
-      .map { s, b -> tuple(meta, b, sample_name) }
+      .map { _s, b -> tuple(meta, b, sample_name) }
       .set { ch_current_dataset }
 
-    // 2) run OMERO overwrite against the copied bundle
-    def copied_bundle_path = COPY_XENIUM_BUNDLE.out.map { s, b -> b }.first()
+    // 2) run OMERO annotation export against the copied bundle
+    def copied_bundle_path = COPY_XENIUM_BUNDLE.out.map { _s, b -> b }.first()
 
     def omero_out_folder = params.omero_out_folder ?: "${params.outdir ?: 'results'}/omero"
     def save_images = params.save_images ?: false
     def save_polygons = params.save_polygons == null ? true : params.save_polygons
     def save_csv = params.save_csv == null ? true : params.save_csv
-    def overwrite_xenium_bundle = true
     def pixelsize = params.pixelsize ?: 0.2125
     def flipX = params.flipX ?: false
     def flipY = params.flipY ?: false
@@ -159,7 +195,6 @@ workflow INTEGRATE_ANALYSIS_OMERO {
       save_images,
       save_polygons,
       save_csv,
-      overwrite_xenium_bundle,
       pixelsize,
       flipX,
       flipY,
@@ -174,17 +209,16 @@ workflow INTEGRATE_ANALYSIS_OMERO {
       analysis_list = params.analysis_files
     }
     else {
-      analysis_list = params.analysis_files.toString().split(',')*.trim().findAll { it }
+      analysis_list = params.analysis_files.toString().split(',')*.trim().findAll { it -> it }
     }
   }
 
-  analysis_list.eachWithIndex { a, idx ->
+  analysis_list.eachWithIndex { a, _idx ->
     def analysis_path = file(a)
 
     // Build the exact 4-tuple the process expects:
     // (meta, original_dataset_path, analysis_path, sample_name)
-    ch_current_dataset.map { m, orig, sname -> tuple(m, orig, analysis_path, sname) }
-      | XENIUM_INTEGRATE
+    ch_current_dataset.map { m, orig, sname -> tuple(m, orig, analysis_path, sname) } | XENIUM_INTEGRATE
 
     // Update "current dataset pointer" to the new integrated output
     if ((params.output_type ?: 'h5ad') == 'spatialdata') {
