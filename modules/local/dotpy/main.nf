@@ -16,14 +16,10 @@ process DOTPY_GPU {
     script:
     def args   = task.ext.args   ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
-    def no_h5ad  = task.ext.no_h5ad  ? '--no-h5ad'  : ''
-    def no_plots = task.ext.no_plots ? '--no-plots' : ''
     """
     ${moduleDir}/bin/run_dot_cli.py \\
         --ref ${sc_adata} \\
         --spatial ${sp_adata} \\
-        ${no_h5ad} \\
-        ${no_plots} \\
         --output ${prefix} \\
         --output-dir . \\
         $args
@@ -61,8 +57,6 @@ process DOTPY {
     script:
     def args   = task.ext.args   ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
-    def no_h5ad  = task.ext.no_h5ad  ? '--no-h5ad'  : ''
-    def no_plots = task.ext.no_plots ? '--no-plots' : ''
     """
     ${moduleDir}/bin/run_dot_cli.py \\
         --ref ${sc_adata} \\
