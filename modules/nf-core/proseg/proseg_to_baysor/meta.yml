@@ -38,24 +38,24 @@ input:
           - edam: http://edamontology.org/format_3989 # GZIP format
 
 output:
-  baysor_cell_polygons:
+  cell_polygons:
     - - meta:
           type: map
           description: Groovy Map containing sample information
-      - "*baysor-cell-polygons.geojson":
+      - "*proseg-to-baysor-cell-polygons.geojson":
           type: file
           description: "Path to the cell polygons file."
-          pattern: "*baysor-cell-polygons.geojson"
+          pattern: "*proseg-to-baysor-cell-polygons.geojson"
           ontologies:
             - edam: http://edamontology.org/format_3464 # JSON
-  baysor_transcript_metadata:
+  transcript_metadata:
     - - meta:
           type: map
           description: Groovy Map containing sample information
-      - "*baysor-transcript-metadata.csv":
+      - "*proseg-to-baysor-transcript-metadata.csv":
           type: file
           description: Transcript ids, genes, revised positions, assignment probability, etc.
-          pattern: "*baysor-transcript-metadata.csv"
+          pattern: "*proseg-to-baysor-transcript-metadata.csv"
           ontologies:
             - edam: http://edamontology.org/format_3752 # CSV
   versions:

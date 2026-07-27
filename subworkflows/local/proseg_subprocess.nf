@@ -11,7 +11,7 @@ include { XENIUMRANGER_IMPORT_SEGMENTATION } from './../../modules/nf-core/xeniu
 
 workflow PROSEG_PRESET_PROSEG2BAYSOR {
     take:
-    ch_bundle_path // channel: [ val(meta), ["path-to-xenium-bundle"] ]
+    _ch_bundle_path // channel: [ val(meta), ["path-to-xenium-bundle"] ]
     ch_transcripts_parquet // channel: [ val(meta), [ "transcripts.parquet" ] ]
 
     main:
@@ -32,18 +32,13 @@ workflow PROSEG_PRESET_PROSEG2BAYSOR {
     PROSEG_TO_BAYSOR(PROSEG.out.sd_zarr)
     ch_versions = ch_versions.mix(PROSEG_TO_BAYSOR.out.versions)
 
-    GEOJSON_FEATURECOLLECTION(PROSEG_TO_BAYSOR.out.baysor_cell_polygons)
+    GEOJSON_FEATURECOLLECTION(PROSEG_TO_BAYSOR.out.cell_polygons)
     ch_versions = ch_versions.mix(GEOJSON_FEATURECOLLECTION.out.versions)
-
-    ch_metadata = PROSEG_TO_BAYSOR.out.baysor_transcript_metadata
-    ch_polygons = PROSEG_TO_BAYSOR.out.baysor_cell_polygons.map { _meta, polygons ->
-        return [polygons]
-    }
 
     emit:
     proseg_sd_zarr = PROSEG.out.sd_zarr // channel: [ val(meta), [ "cell-polygons.geojson.gz" ] ]
     xr_polygons = GEOJSON_FEATURECOLLECTION.out.geojson // channel: [ val(meta), [ "xr-cell-polygons.geojson" ] ]
-    xr_metadata = PROSEG_TO_BAYSOR.out.baysor_transcript_metadata // channel: [ [ "xr-transcript-metadata.csv" ] ]
+    xr_metadata = PROSEG_TO_BAYSOR.out.transcript_metadata // channel: [ [ "xr-transcript-metadata.csv" ] ]
     coordinate_space = ch_coordinate_space // channel: [ "microns" ]
     versions = ch_versions // channel: [ versions.yml ]
 }
