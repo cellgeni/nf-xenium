@@ -80,14 +80,14 @@ workflow RESEGMENTATION {
   }
 
   if ("proseg" in selected_method_set) {
-    def ch_proseg_bundles = ch_method_bundles.filter { meta, bundle -> meta.segmentation_method == "proseg" }
-    def ch_proseg_transcripts = ch_method_transcripts.filter { meta, transcripts -> meta.segmentation_method == "proseg" }
+    def ch_proseg_bundles = ch_method_bundles.filter { meta, _bundle -> meta.segmentation_method == "proseg" }
+    def ch_proseg_transcripts = ch_method_transcripts.filter { meta, _transcripts -> meta.segmentation_method == "proseg" }
     PROSEG_PRESET_PROSEG2BAYSOR(ch_proseg_bundles, ch_proseg_transcripts)
     ch_proseg_result = PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons
   }
 
   if ("baysor_segfree" in selected_method_set) {
-    def ch_baysor_segfree_transcripts = ch_method_transcripts.filter { meta, transcripts -> meta.segmentation_method == "baysor_segfree" }
+    def ch_baysor_segfree_transcripts = ch_method_transcripts.filter { meta, _transcripts -> meta.segmentation_method == "baysor_segfree" }
     def ch_baysor_segfree_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
     BAYSOR_RUN_SEGFREE(ch_baysor_segfree_transcripts, [], ch_baysor_segfree_config, params.baysor_scale ?: 30)
     ch_baysor_segfree_result = BAYSOR_RUN_SEGFREE.out.segmentation
@@ -95,7 +95,7 @@ workflow RESEGMENTATION {
 
   if ("cellpose" in selected_method_set) {
     def ch_cellpose_images = ch_method_bundles
-      .filter { meta, bundle -> meta.segmentation_method == "cellpose" }
+      .filter { meta, _bundle -> meta.segmentation_method == "cellpose" }
       .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
     TILED_SEGMENTATION_CELLPOSE(ch_cellpose_images, "CELLPOSE")
     ch_cellpose_result = TILED_SEGMENTATION_CELLPOSE.out.geojson
@@ -119,7 +119,7 @@ workflow RESEGMENTATION {
 
   if ("baysor_run" in selected_method_set) {
     def ch_baysor_run_images = ch_method_bundles
-      .filter { meta, bundle -> meta.segmentation_method == "baysor_run" }
+      .filter { meta, _bundle -> meta.segmentation_method == "baysor_run" }
       .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
     def ch_baysor_run_transcripts = ch_method_transcripts.filter { meta, transcripts -> meta.segmentation_method == "baysor_run" }
     def baysor_run_tiled_method = params.baysor_prior_method?.toUpperCase()
