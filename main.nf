@@ -42,7 +42,7 @@ workflow {
     }
 
     def ch_he_images = ch_checked_bundles
-        .filter { meta, bundle -> meta.he_image }
+        .filter { meta, _bundle -> meta.he_image }
         .map { meta, bundle ->
             tuple(
                 meta,
@@ -131,18 +131,18 @@ workflow {
     if (run_nuclei_resegmentation) {
         ch_for_xenium_ranger = ch_for_xenium_ranger
             .join(ch_nuclei_segmentation, by: 0)
-            .map { sample_id, meta, bundle, seg_file, nuclei_file ->
+            .map { _sample_id, meta, bundle, seg_file, nuclei_file ->
                 def cell_units = meta.segmentation_method in micron_based_segmentation_methods ? "microns" : "pixels"
                 def nuclei_units = nuclei_segmentation_method in pixel_based_nuclei_segmentation_methods ? "pixels" : "microns"
                 tuple(meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units)
             }
 
-        def ch_unit_branches = ch_for_xenium_ranger.branch { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units ->
+        def ch_unit_branches = ch_for_xenium_ranger.branch { _meta, _bundle, _nuclei_file, _seg_file, cell_units, nuclei_units ->
             convert_nuclei: cell_units == "microns" && nuclei_units == "pixels"
             matching_units: !(cell_units == "microns" && nuclei_units == "pixels")
         }
 
-        def ch_nuclei_pixels_to_microns_input = ch_unit_branches.convert_nuclei.map { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units ->
+        def ch_nuclei_pixels_to_microns_input = ch_unit_branches.convert_nuclei.map { meta, bundle, nuclei_file, seg_file, cell_units, _nuclei_units ->
             def converter_meta = meta + [
                 _xenium_bundle: bundle,
                 _cell_segmentation_file: seg_file,
@@ -165,7 +165,7 @@ workflow {
         ch_for_xenium_ranger = ch_matching_units.mix(ch_converted_units)
     }
     else {
-        ch_for_xenium_ranger = ch_for_xenium_ranger.map { sample_id, meta, bundle, seg_file ->
+        ch_for_xenium_ranger = ch_for_xenium_ranger.map { _sample_id, meta, bundle, seg_file ->
             def cell_units = meta.segmentation_method in micron_based_segmentation_methods ? "microns" : "pixels"
             tuple(meta, bundle, [], seg_file, cell_units)
         }
@@ -311,8 +311,7 @@ workflow RUN_DOTPY {
         error("Please provide a samplesheet with --input <samplesheet.csv>")
     }
 
-    ch_input = Channel
-        .fromPath(params.manifest, checkIfExists: true)
+    ch_input = channel.fromPath(params.manifest, checkIfExists: true)
         .splitCsv(header: true)
         .map { row ->
             tuple(
