@@ -1,18 +1,18 @@
 include { RESEGMENTATION ; RESEGMENTATION as NUCLEI_RESEGMENTATION } from './workflows/main.nf'
-include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
-include { SPATIAL_TERRA } from './modules/sanger-cellgeni/spatial/terra/main'
-include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
-include { INTEGRATE_ANALYSIS_OMERO } from './workflows/main.nf'
-include { SEGGER_PREDICT } from './subworkflows/sanger-cellgeni/segger_predict/main'
-include { TANGRAM } from './workflows/tangram.nf'
-include { XENIUMRANGER_IMPORT_SEGMENTATION } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
-include { GEOJSON_PIXELSTOMICRONS } from './modules/local/geojson/pixelstomicrons/main.nf'
-include { SPATIALDATA_XENIUMBUNDLE } from './modules/local/spatialdata/xeniumbundle/main.nf'
+include { NICHECOMPASS                            } from './subworkflows/sanger-cellgeni/nichecompass/main'
+include { SPATIAL_TERRA                           } from './modules/sanger-cellgeni/spatial/terra/main'
+include { SPATIAL_SCRAFTPALOM                     } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
+include { INTEGRATE_ANALYSIS_OMERO                } from './workflows/main.nf'
+include { SEGGER_PREDICT                          } from './subworkflows/sanger-cellgeni/segger_predict/main'
+include { TANGRAM                                 } from './workflows/tangram.nf'
+include { XENIUMRANGER_IMPORT_SEGMENTATION        } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
+include { GEOJSON_PIXELSTOMICRONS                 } from './modules/local/geojson/pixelstomicrons/main.nf'
+include { SPATIALDATA_XENIUMBUNDLE                } from './modules/local/spatialdata/xeniumbundle/main.nf'
 include { SEGTRAQ_QC_BEFORE_RESEG ; SEGTRAQ_QC_AFTER_RESEG ; MULTIQC_BEFORE_RESEG ; MULTIQC_AFTER_RESEG } from './workflows/qc.nf'
-include { MIRRORXENIUM } from './modules/local/mirrorxenium/main'
-include { XENIUM_BUNDLE_INPUTS } from './workflows/xenium_bundle_inputs.nf'
-include { DOTPY_GPU } from './modules/local/dotpy/main.nf'
-include { DOTPY     } from './modules/local/dotpy/main.nf'
+include { MIRRORXENIUM                            } from './modules/local/mirrorxenium/main'
+include { XENIUM_BUNDLE_INPUTS                    } from './workflows/xenium_bundle_inputs.nf'
+include { DOTPY_GPU                               } from './modules/local/dotpy/main.nf'
+include { DOTPY                                   } from './modules/local/dotpy/main.nf'
 
 workflow {
     def export_spatialdata = params.export_spatialdata instanceof Boolean
@@ -118,10 +118,9 @@ workflow {
             tuple(import_meta.id, import_meta, bundle)
         }
 
-    def ch_cell_segmentation = RESEGMENTATION.out.segmentation_result
-        .map { meta, seg_file ->
-            tuple(meta.id, seg_file)
-        }
+    def ch_cell_segmentation = RESEGMENTATION.out.segmentation_result.map { meta, seg_file ->
+        tuple(meta.id, seg_file)
+    }
 
     def ch_for_xenium_ranger = ch_original_method_bundles
         .join(ch_cell_segmentation, by: 0)
@@ -143,29 +142,26 @@ workflow {
             matching_units: !(cell_units == "microns" && nuclei_units == "pixels")
         }
 
-        def ch_nuclei_pixels_to_microns_input = ch_unit_branches.convert_nuclei
-            .map { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units ->
-                def converter_meta = meta + [
-                    _xenium_bundle: bundle,
-                    _cell_segmentation_file: seg_file,
-                    _cell_units: cell_units,
-                ]
-                tuple(converter_meta, nuclei_file, file("${bundle}/experiment.xenium", checkIfExists: true))
+        def ch_nuclei_pixels_to_microns_input = ch_unit_branches.convert_nuclei.map { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units ->
+            def converter_meta = meta + [
+                _xenium_bundle: bundle,
+                _cell_segmentation_file: seg_file,
+                _cell_units: cell_units,
+            ]
+            tuple(converter_meta, nuclei_file, file("${bundle}/experiment.xenium", checkIfExists: true))
+        }
+        def ch_matching_units = ch_unit_branches.matching_units.map { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units ->
+            if (cell_units != nuclei_units) {
+                error("Unsupported mixed segmentation units for ${meta.id}: cells are ${cell_units}, nuclei are ${nuclei_units}. Add a converter before Xenium Ranger import.")
             }
-        def ch_matching_units = ch_unit_branches.matching_units
-            .map { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units ->
-                if (cell_units != nuclei_units) {
-                    error("Unsupported mixed segmentation units for ${meta.id}: cells are ${cell_units}, nuclei are ${nuclei_units}. Add a converter before Xenium Ranger import.")
-                }
-                tuple(meta, bundle, nuclei_file, seg_file, cell_units)
-            }
+            tuple(meta, bundle, nuclei_file, seg_file, cell_units)
+        }
 
         GEOJSON_PIXELSTOMICRONS(ch_nuclei_pixels_to_microns_input)
-        def ch_converted_units = GEOJSON_PIXELSTOMICRONS.out.geojson
-            .map { meta, nuclei_file ->
-                def import_meta = meta.findAll { key, _value -> !(key in ["_xenium_bundle", "_cell_segmentation_file", "_cell_units"]) }
-                tuple(import_meta, meta._xenium_bundle, nuclei_file, meta._cell_segmentation_file, meta._cell_units)
-            }
+        def ch_converted_units = GEOJSON_PIXELSTOMICRONS.out.geojson.map { meta, nuclei_file ->
+            def import_meta = meta.findAll { key, _value -> !(key in ["_xenium_bundle", "_cell_segmentation_file", "_cell_units"]) }
+            tuple(import_meta, meta._xenium_bundle, nuclei_file, meta._cell_segmentation_file, meta._cell_units)
+        }
         ch_for_xenium_ranger = ch_matching_units.mix(ch_converted_units)
     }
     else {
@@ -312,22 +308,24 @@ workflow RUN_SEGGER_PREDICT {
 
 workflow RUN_DOTPY {
     if (!params.manifest) {
-        error "Please provide a samplesheet with --input <samplesheet.csv>"
+        error("Please provide a samplesheet with --input <samplesheet.csv>")
     }
 
-    ch_input = Channel.fromPath(params.manifest, checkIfExists: true)
+    ch_input = Channel
+        .fromPath(params.manifest, checkIfExists: true)
         .splitCsv(header: true)
         .map { row ->
             tuple(
-                [ id: row.sample ],
+                [id: row.sample],
                 file(row.sc_adata, checkIfExists: true),
-                file(row.sp_adata, checkIfExists: true)
+                file(row.sp_adata, checkIfExists: true),
             )
         }
 
     if (params.dotpy.use_gpu) {
         DOTPY_GPU(ch_input)
-    } else {
+    }
+    else {
         DOTPY(ch_input)
     }
 }
