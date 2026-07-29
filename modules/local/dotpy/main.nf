@@ -1,20 +1,20 @@
 process DOTPY_GPU {
-    tag "$meta.id"
+    tag "${meta.id}"
     label 'process_gpu'
 
     input:
     tuple val(meta), path(sc_adata), path(sp_adata)
 
     output:
-    tuple val(meta), path("*_weights.csv"),      emit: weights
-    tuple val(meta), path("*_annotations.csv"),  emit: annotations
-    path "versions.yml",                          emit: versions
+    tuple val(meta), path("*_weights.csv"), emit: weights
+    tuple val(meta), path("*_annotations.csv"), emit: annotations
+    path "versions.yml", emit: versions
 
     when:
     task.ext.when == null || task.ext.when
 
     script:
-    def args   = task.ext.args   ?: ''
+    def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
     ${moduleDir}/bin/run_dot_cli.py \\
@@ -22,7 +22,7 @@ process DOTPY_GPU {
         --spatial ${sp_adata} \\
         --output ${prefix} \\
         --output-dir . \\
-        $args
+        ${args}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
@@ -40,32 +40,30 @@ process DOTPY_GPU {
 }
 
 process DOTPY {
-    tag "$meta.id"
+    tag "${meta.id}"
     label 'process_normal'
 
     input:
     tuple val(meta), path(sc_adata), path(sp_adata)
 
     output:
-    tuple val(meta), path("*_weights.csv"),      emit: weights
-    tuple val(meta), path("*_annotations.csv"),  emit: annotations
-    path "versions.yml",                          emit: versions
+    tuple val(meta), path("*_weights.csv"), emit: weights
+    tuple val(meta), path("*_annotations.csv"), emit: annotations
+    path "versions.yml", emit: versions
 
     when:
     task.ext.when == null || task.ext.when
 
     script:
-    def args   = task.ext.args   ?: ''
+    def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
     ${moduleDir}/bin/run_dot_cli.py \\
         --ref ${sc_adata} \\
         --spatial ${sp_adata} \\
-        ${no_h5ad} \\
-        ${no_plots} \\
         --output ${prefix} \\
         --output-dir . \\
-        $args
+        ${args}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
