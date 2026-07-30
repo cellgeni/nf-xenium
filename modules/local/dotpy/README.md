@@ -7,20 +7,19 @@ transcriptomics data (h5ad).
 ## Contents
 
 ```
-main.nf      DOTPY / DOTPY_GPU process definitions (run bin/run_dot_cli.py)
+main.nf      DOTPY process definition (run bin/run_dot_cli.py)
 meta.yml     module input/output/ext.args documentation
 bin/         run_dot_cli.py — CLI wrapper around the dotpy Python package
 ```
 
 ## Processes
 
-| Process     | Label            | Container                          |
-|-------------|------------------|-------------------------------------|
-| `DOTPY`     | `process_normal` | `/nfs/cellgeni/singularity/images/dotpy.sif`  |
-| `DOTPY_GPU` | `process_gpu`    | `/nfs/cellgeni/singularity/images/dotpy.sif`  |
+| Process | Label                                                       | Container                                    |
+|---------|--------------------------------------------------------------|-----------------------------------------------|
+| `DOTPY` | `process_gpu` if `params.dotpy_use_gpu` else `process_normal` | `/nfs/cellgeni/singularity/images/dotpy.sif`  |
 
-Both processes run the same script; pick `DOTPY_GPU` when you want the job scheduled onto a GPU
-queue.
+Set `--dotpy_use_gpu true` to schedule the job onto a GPU queue; the script itself
+auto-detects CUDA (`--device auto`) regardless of which queue it lands on.
 
 ## Input
 
