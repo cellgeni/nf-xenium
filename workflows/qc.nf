@@ -1,7 +1,7 @@
 include { MULTIQC as MULTIQC_INPUT_BUNDLES } from '../modules/nf-core/multiqc/main'
-include { MULTIQC as MULTIQC_AFTER_XR } from '../modules/nf-core/multiqc/main'
-include { SEGTRAQ_QC as SEGTRAQ_QC_BEFORE } from '../subworkflows/sanger-cellgeni/segtraq_qc/main'
-include { SEGTRAQ_QC as SEGTRAQ_QC_AFTER } from '../subworkflows/sanger-cellgeni/segtraq_qc/main'
+include { MULTIQC as MULTIQC_AFTER_XR      } from '../modules/nf-core/multiqc/main'
+include { SEGTRAQ_QC as SEGTRAQ_QC_BEFORE  } from '../subworkflows/sanger-cellgeni/segtraq_qc/main'
+include { SEGTRAQ_QC as SEGTRAQ_QC_AFTER   } from '../subworkflows/sanger-cellgeni/segtraq_qc/main'
 
 workflow MULTIQC_BEFORE_RESEG {
     take:
@@ -15,8 +15,8 @@ workflow MULTIQC_BEFORE_RESEG {
 
     emit:
     report = MULTIQC_INPUT_BUNDLES.out.report
-    data = MULTIQC_INPUT_BUNDLES.out.data
-    plots = MULTIQC_INPUT_BUNDLES.out.plots
+    data   = MULTIQC_INPUT_BUNDLES.out.data
+    plots  = MULTIQC_INPUT_BUNDLES.out.plots
 }
 
 workflow SEGTRAQ_QC_BEFORE_RESEG {
@@ -52,8 +52,8 @@ workflow MULTIQC_AFTER_RESEG {
 
     emit:
     report = MULTIQC_AFTER_XR.out.report
-    data = MULTIQC_AFTER_XR.out.data
-    plots = MULTIQC_AFTER_XR.out.plots
+    data   = MULTIQC_AFTER_XR.out.data
+    plots  = MULTIQC_AFTER_XR.out.plots
 }
 
 workflow SEGTRAQ_QC_AFTER_RESEG {

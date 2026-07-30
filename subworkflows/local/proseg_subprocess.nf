@@ -4,9 +4,9 @@
 // Runs proseg for the xenium format and proseg2baysor to generate cell ploygons
 //
 
-include { PROSEG } from './../../modules/nf-core/proseg/proseg/main'
-include { PROSEG_TO_BAYSOR } from './../../modules/nf-core/proseg/proseg_to_baysor/main'
-include { GEOJSON_FEATURECOLLECTION } from './../../modules/local/geojson/featurecollection/main'
+include { PROSEG                           } from './../../modules/nf-core/proseg/proseg/main'
+include { PROSEG_TO_BAYSOR                 } from './../../modules/nf-core/proseg/proseg_to_baysor/main'
+include { GEOJSON_FEATURECOLLECTION        } from './../../modules/local/geojson/featurecollection/main'
 include { XENIUMRANGER_IMPORT_SEGMENTATION } from './../../modules/nf-core/xeniumranger/import-segmentation/main'
 
 workflow PROSEG_PRESET_PROSEG2BAYSOR {
@@ -36,9 +36,9 @@ workflow PROSEG_PRESET_PROSEG2BAYSOR {
     ch_versions = ch_versions.mix(GEOJSON_FEATURECOLLECTION.out.versions)
 
     emit:
-    proseg_sd_zarr = PROSEG.out.sd_zarr // channel: [ val(meta), [ "cell-polygons.geojson.gz" ] ]
-    xr_polygons = GEOJSON_FEATURECOLLECTION.out.geojson // channel: [ val(meta), [ "xr-cell-polygons.geojson" ] ]
-    xr_metadata = PROSEG_TO_BAYSOR.out.transcript_metadata // channel: [ [ "xr-transcript-metadata.csv" ] ]
+    proseg_sd_zarr   = PROSEG.out.sd_zarr // channel: [ val(meta), [ "cell-polygons.geojson.gz" ] ]
+    xr_polygons      = GEOJSON_FEATURECOLLECTION.out.geojson // channel: [ val(meta), [ "xr-cell-polygons.geojson" ] ]
+    xr_metadata      = PROSEG_TO_BAYSOR.out.transcript_metadata // channel: [ [ "xr-transcript-metadata.csv" ] ]
     coordinate_space = ch_coordinate_space // channel: [ "microns" ]
-    versions = ch_versions // channel: [ versions.yml ]
+    versions         = ch_versions // channel: [ versions.yml ]
 }
