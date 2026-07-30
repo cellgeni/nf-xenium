@@ -4,15 +4,15 @@ process PROSEG_TO_BAYSOR {
 
     conda "${moduleDir}/environment.yml"
     container "${workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container
-        ? 'quay.io/cellgeni/proseg:3.1.0'
-        : 'quay.io/cellgeni/proseg:3.1.0'}"
+        ? 'quay.io/cellgeni/proseg:3.2.0'
+        : 'quay.io/cellgeni/proseg:3.2.0'}"
 
     input:
     tuple val(meta), path(sd_zarr)
 
     output:
-    tuple val(meta), path("*baysor-cell-polygons.geojson"), emit: baysor_cell_polygons
-    tuple val(meta), path("*baysor-transcript-metadata.csv"), emit: baysor_transcript_metadata
+    tuple val(meta), path("*-proseg-to-baysor-cell-polygons.geojson"), emit: cell_polygons
+    tuple val(meta), path("*-proseg-to-baysor-transcript-metadata.csv"), emit: transcript_metadata
     path "versions.yml", emit: versions
 
     when:
@@ -24,8 +24,8 @@ process PROSEG_TO_BAYSOR {
     """
     proseg-to-baysor \\
         ${sd_zarr} \\
-        --output-transcript-metadata ${prefix}-baysor-transcript-metadata.csv \\
-        --output-cell-polygons ${prefix}-baysor-cell-polygons.geojson \\
+        --output-transcript-metadata ${prefix}-proseg-to-baysor-transcript-metadata.csv \\
+        --output-cell-polygons ${prefix}-proseg-to-baysor-cell-polygons.geojson \\
         ${args}
 
     cat <<-END_VERSIONS > versions.yml
@@ -37,8 +37,8 @@ process PROSEG_TO_BAYSOR {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    touch ${prefix}-baysor-transcript-metadata.csv
-    touch ${prefix}-baysor-cell-polygons.geojson
+    touch ${prefix}-proseg-to-baysor-transcript-metadata.csv
+    touch ${prefix}-proseg-to-baysor-cell-polygons.geojson
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

@@ -19,7 +19,6 @@ process SEGGER_SEGMENT {
     def prefix = task.ext.prefix ?: "${meta.id}"
     out_dir = "${prefix}_segger"
     """
-    export NUMBA_CACHE_DIR=/tmp/numba_cache
     segger segment \\
         -i ${input_dir} \\
         -o ${out_dir} \\

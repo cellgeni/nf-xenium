@@ -3,27 +3,9 @@
 //
 
 include { SEGGER_CREATE_DATASET } from '../../modules/local/segger/create_dataset/main'
-include { SEGGER_TRAIN } from '../../modules/local/segger/train/main'
-include { SEGGER_PREDICT } from '../../modules/local/segger/predict/main'
-include { SEGGER_TO_GEOJSON } from '../../modules/local/segger/togeojson/main'
-
-process stageFromImaging {
-
-    queue "imaging"
-    memory { 2.GB * task.attempt }
-
-    input:
-    tuple val(meta), file(onNFS)
-
-    output:
-    tuple val(meta), file("./here/${onNFS}")
-
-    script:
-    """
-    mkdir -p ./here
-    cp -L ${onNFS} ./here/${onNFS}
-    """
-}
+include { SEGGER_TRAIN          } from '../../modules/local/segger/train/main'
+include { SEGGER_PREDICT        } from '../../modules/local/segger/predict/main'
+include { SEGGER_TO_GEOJSON     } from '../../modules/local/segger/togeojson/main'
 
 workflow SEGGER_CREATE_TRAIN_PREDICT {
     take:
@@ -59,9 +41,27 @@ workflow SEGGER_CREATE_TRAIN_PREDICT {
     ch_versions = ch_versions.mix(SEGGER_TO_GEOJSON.out.versions)
 
     emit:
-    datasetdir = SEGGER_CREATE_DATASET.out.datasetdir // channel: [ val(meta), [ datasetdir ] ]
-    trained_models = SEGGER_TRAIN.out.trained_models // channel: [ val(meta), [ trained_models ] ]
-    benchmarks = SEGGER_PREDICT.out.benchmarks // channel: [ val(meta), [ benchmarks ] ]
+    datasetdir      = SEGGER_CREATE_DATASET.out.datasetdir // channel: [ val(meta), [ datasetdir ] ]
+    trained_models  = SEGGER_TRAIN.out.trained_models // channel: [ val(meta), [ trained_models ] ]
+    benchmarks      = SEGGER_PREDICT.out.benchmarks // channel: [ val(meta), [ benchmarks ] ]
     cell_boundaries = SEGGER_TO_GEOJSON.out.geojson // channel: [ val(meta), [ geojson ] ]
-    versions = ch_versions // channel: [ versions.yml ]
+    versions        = ch_versions // channel: [ versions.yml ]
+}
+
+process stageFromImaging {
+
+    queue "imaging"
+    memory { 2.GB * task.attempt }
+
+    input:
+    tuple val(meta), file(onNFS)
+
+    output:
+    tuple val(meta), file("./here/${onNFS}")
+
+    script:
+    """
+    mkdir -p ./here
+    cp -L ${onNFS} ./here/${onNFS}
+    """
 }

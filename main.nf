@@ -1,16 +1,18 @@
 include { RESEGMENTATION ; RESEGMENTATION as NUCLEI_RESEGMENTATION } from './workflows/main.nf'
-include { NICHECOMPASS } from './subworkflows/sanger-cellgeni/nichecompass/main'
-include { SPATIAL_TERRA } from './modules/sanger-cellgeni/spatial/terra/main'
-include { SPATIAL_SCRAFTPALOM } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
-include { INTEGRATE_ANALYSIS_OMERO } from './workflows/main.nf'
-include { SEGGER_PREDICT } from './subworkflows/sanger-cellgeni/segger_predict/main'
-include { TANGRAM } from './workflows/tangram.nf'
-include { XENIUMRANGER_IMPORT_SEGMENTATION } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
-include { GEOJSON_PIXELSTOMICRONS } from './modules/local/geojson/pixelstomicrons/main.nf'
-include { SPATIALDATA_XENIUMBUNDLE } from './modules/local/spatialdata/xeniumbundle/main.nf'
+include { NICHECOMPASS                            } from './subworkflows/sanger-cellgeni/nichecompass/main'
+include { SPATIAL_TERRA                           } from './modules/sanger-cellgeni/spatial/terra/main'
+include { SPATIAL_SCRAFTPALOM                     } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
+include { INTEGRATE_ANALYSIS_OMERO                } from './workflows/main.nf'
+include { SEGGER_PREDICT                          } from './subworkflows/sanger-cellgeni/segger_predict/main'
+include { TANGRAM                                 } from './workflows/tangram.nf'
+include { XENIUMRANGER_IMPORT_SEGMENTATION        } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
+include { GEOJSON_PIXELSTOMICRONS                 } from './modules/local/geojson/pixelstomicrons/main.nf'
+include { SPATIALDATA_XENIUMBUNDLE                } from './modules/local/spatialdata/xeniumbundle/main.nf'
 include { SEGTRAQ_QC_BEFORE_RESEG ; SEGTRAQ_QC_AFTER_RESEG ; MULTIQC_BEFORE_RESEG ; MULTIQC_AFTER_RESEG } from './workflows/qc.nf'
-include { MIRRORXENIUM } from './modules/local/mirrorxenium/main'
-include { XENIUM_BUNDLE_INPUTS } from './workflows/xenium_bundle_inputs.nf'
+include { MIRRORXENIUM                            } from './modules/local/mirrorxenium/main'
+include { XENIUM_BUNDLE_INPUTS                    } from './workflows/xenium_bundle_inputs.nf'
+include { DOTPY_GPU                               } from './modules/local/dotpy/main.nf'
+include { DOTPY                                   } from './modules/local/dotpy/main.nf'
 
 workflow {
     def export_spatialdata = params.export_spatialdata instanceof Boolean
@@ -22,12 +24,32 @@ workflow {
     def run_nichecompass = params.run_nichecompass instanceof Boolean
         ? params.run_nichecompass
         : params.run_nichecompass.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
-    def run_segtraqqc = params.run_segtraqqc instanceof Boolean
-        ? params.run_segtraqqc
-        : params.run_segtraqqc.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
-    def run_multiqc = params.run_multiqc instanceof Boolean
+    def run_qc = params.run_qc instanceof Boolean
+        ? params.run_qc
+        : params.run_qc.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+    def run_multiqc = (params.run_multiqc instanceof Boolean
         ? params.run_multiqc
-        : params.run_multiqc.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+        : params.run_multiqc.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]) || run_qc
+    def valid_segtraq_metrics = ["baseline", "clustering_stability", "region_similarity", "volume"]
+    def raw_segtraq_metrics = params.containsKey('segtraq_metrics') && params.segtraq_metrics != null ? params.segtraq_metrics : []
+    def segtraq_metric_tokens = raw_segtraq_metrics instanceof List
+        ? raw_segtraq_metrics
+        : "${raw_segtraq_metrics}".split(',')
+    segtraq_metric_tokens = segtraq_metric_tokens
+        .collect { metric -> "${metric}".trim().toLowerCase() }
+        .unique()
+    def segtraq_explicitly_disabled = segtraq_metric_tokens.any { metric -> metric in ["none", "false", "0"] }
+    def segtraq_metrics = segtraq_metric_tokens.findAll { metric -> metric && !(metric in ["none", "false", "0"]) }
+    if (run_qc && !segtraq_metrics && !segtraq_explicitly_disabled) {
+        segtraq_metrics = ["all"]
+    }
+    if ("all" in segtraq_metrics) {
+        segtraq_metrics = valid_segtraq_metrics
+    }
+    def invalid_segtraq_metrics = segtraq_metrics.findAll { metric -> !(metric in valid_segtraq_metrics) }
+    if (invalid_segtraq_metrics) {
+        error("SegTraQ metric(s) '${invalid_segtraq_metrics.join(', ')}' not recognised. Please choose one or more of: ${valid_segtraq_metrics.join(', ')}, or 'all'.")
+    }
 
     XENIUM_BUNDLE_INPUTS()
     def ch_bundles = XENIUM_BUNDLE_INPUTS.out.bundles
@@ -40,7 +62,7 @@ workflow {
     }
 
     def ch_he_images = ch_checked_bundles
-        .filter { meta, bundle -> meta.he_image }
+        .filter { meta, _bundle -> meta.he_image }
         .map { meta, bundle ->
             tuple(
                 meta,
@@ -90,13 +112,19 @@ workflow {
     def micron_based_segmentation_methods = ["proseg", "segger"]
     def pixel_based_nuclei_segmentation_methods = ["cellpose", "stardist", "instanseg"]
 
-    if (run_segtraqqc) {
-        log.info("Running SegTraq QC before and after resegmentation.")
-        SEGTRAQ_QC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label)
+    if (segtraq_metrics) {
+        log.info("Running SegTraq QC before resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
+        SEGTRAQ_QC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label, segtraq_metrics.join(','))
+    }
+    else {
+        log.info("Skipping SegTraq QC before resegmentation because --segtraq_metrics is empty.")
     }
     if (run_multiqc) {
-        log.info("Running MultiQC before and after resegmentation.")
+        log.info("Running MultiQC before resegmentation.")
         MULTIQC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label)
+    }
+    else {
+        log.info("Skipping MultiQC before resegmentation because --run_multiqc is false.")
     }
 
     RESEGMENTATION(ch_transcripts, ch_checked_bundles, ch_segmentation_methods, segmentation_methods)
@@ -116,10 +144,9 @@ workflow {
             tuple(import_meta.id, import_meta, bundle)
         }
 
-    def ch_cell_segmentation = RESEGMENTATION.out.segmentation_result
-        .map { meta, seg_file ->
-            tuple(meta.id, seg_file)
-        }
+    def ch_cell_segmentation = RESEGMENTATION.out.segmentation_result.map { meta, seg_file ->
+        tuple(meta.id, seg_file)
+    }
 
     def ch_for_xenium_ranger = ch_original_method_bundles
         .join(ch_cell_segmentation, by: 0)
@@ -130,44 +157,41 @@ workflow {
     if (run_nuclei_resegmentation) {
         ch_for_xenium_ranger = ch_for_xenium_ranger
             .join(ch_nuclei_segmentation, by: 0)
-            .map { sample_id, meta, bundle, seg_file, nuclei_file ->
+            .map { _sample_id, meta, bundle, seg_file, nuclei_file ->
                 def cell_units = meta.segmentation_method in micron_based_segmentation_methods ? "microns" : "pixels"
                 def nuclei_units = nuclei_segmentation_method in pixel_based_nuclei_segmentation_methods ? "pixels" : "microns"
                 tuple(meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units)
             }
 
-        def ch_unit_branches = ch_for_xenium_ranger.branch { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units ->
+        def ch_unit_branches = ch_for_xenium_ranger.branch { _meta, _bundle, _nuclei_file, _seg_file, cell_units, nuclei_units ->
             convert_nuclei: cell_units == "microns" && nuclei_units == "pixels"
             matching_units: !(cell_units == "microns" && nuclei_units == "pixels")
         }
 
-        def ch_nuclei_pixels_to_microns_input = ch_unit_branches.convert_nuclei
-            .map { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units ->
-                def converter_meta = meta + [
-                    _xenium_bundle: bundle,
-                    _cell_segmentation_file: seg_file,
-                    _cell_units: cell_units,
-                ]
-                tuple(converter_meta, nuclei_file, file("${bundle}/experiment.xenium", checkIfExists: true))
+        def ch_nuclei_pixels_to_microns_input = ch_unit_branches.convert_nuclei.map { meta, bundle, nuclei_file, seg_file, cell_units, _nuclei_units ->
+            def converter_meta = meta + [
+                _xenium_bundle: bundle,
+                _cell_segmentation_file: seg_file,
+                _cell_units: cell_units,
+            ]
+            tuple(converter_meta, nuclei_file, file("${bundle}/experiment.xenium", checkIfExists: true))
+        }
+        def ch_matching_units = ch_unit_branches.matching_units.map { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units ->
+            if (cell_units != nuclei_units) {
+                error("Unsupported mixed segmentation units for ${meta.id}: cells are ${cell_units}, nuclei are ${nuclei_units}. Add a converter before Xenium Ranger import.")
             }
-        def ch_matching_units = ch_unit_branches.matching_units
-            .map { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units ->
-                if (cell_units != nuclei_units) {
-                    error("Unsupported mixed segmentation units for ${meta.id}: cells are ${cell_units}, nuclei are ${nuclei_units}. Add a converter before Xenium Ranger import.")
-                }
-                tuple(meta, bundle, nuclei_file, seg_file, cell_units)
-            }
+            tuple(meta, bundle, nuclei_file, seg_file, cell_units)
+        }
 
         GEOJSON_PIXELSTOMICRONS(ch_nuclei_pixels_to_microns_input)
-        def ch_converted_units = GEOJSON_PIXELSTOMICRONS.out.geojson
-            .map { meta, nuclei_file ->
-                def import_meta = meta.findAll { key, _value -> !(key in ["_xenium_bundle", "_cell_segmentation_file", "_cell_units"]) }
-                tuple(import_meta, meta._xenium_bundle, nuclei_file, meta._cell_segmentation_file, meta._cell_units)
-            }
+        def ch_converted_units = GEOJSON_PIXELSTOMICRONS.out.geojson.map { meta, nuclei_file ->
+            def import_meta = meta.findAll { key, _value -> !(key in ["xenium_bundle", "cell_segmentation_file", "cell_units"]) }
+            tuple(import_meta, meta.xenium_bundle, nuclei_file, meta.cell_segmentation_file, meta.cell_units)
+        }
         ch_for_xenium_ranger = ch_matching_units.mix(ch_converted_units)
     }
     else {
-        ch_for_xenium_ranger = ch_for_xenium_ranger.map { sample_id, meta, bundle, seg_file ->
+        ch_for_xenium_ranger = ch_for_xenium_ranger.map { _sample_id, meta, bundle, seg_file ->
             def cell_units = meta.segmentation_method in micron_based_segmentation_methods ? "microns" : "pixels"
             tuple(meta, bundle, [], seg_file, cell_units)
         }
@@ -188,11 +212,19 @@ workflow {
     XENIUMRANGER_IMPORT_SEGMENTATION(ch_for_xenium_ranger)
     def ch_resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
 
-    if (run_segtraqqc) {
-        SEGTRAQ_QC_AFTER_RESEG(ch_resegmented_bundles)
+    if (segtraq_metrics) {
+        log.info("Running SegTraq QC after resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
+        SEGTRAQ_QC_AFTER_RESEG(ch_resegmented_bundles, segtraq_metrics.join(','))
+    }
+    else {
+        log.info("Skipping SegTraq QC after resegmentation because --segtraq_metrics is empty.")
     }
     if (run_multiqc) {
+        log.info("Running MultiQC after resegmentation.")
         MULTIQC_AFTER_RESEG(ch_resegmented_bundles)
+    }
+    else {
+        log.info("Skipping MultiQC after resegmentation because --run_multiqc is false.")
     }
 
     if (run_terra || export_spatialdata || run_nichecompass) {
@@ -200,6 +232,7 @@ workflow {
         SPATIALDATA_XENIUMBUNDLE(ch_resegmented_bundles_to_h5ad)
         def ch_exported_h5ad = SPATIALDATA_XENIUMBUNDLE.out.h5ad
         if (run_terra) {
+            log.info("Running TERRA because --run_terra is true.")
             SPATIAL_TERRA(ch_exported_h5ad)
         }
         else {
@@ -323,4 +356,27 @@ workflow RUN_SEGGER_PREDICT {
             ]
         }
     SEGGER_PREDICT(ch_bundles)
+}
+
+workflow RUN_DOTPY {
+    if (!params.manifest) {
+        error("Please provide a samplesheet with --input <samplesheet.csv>")
+    }
+
+    ch_input = channel.fromPath(params.manifest, checkIfExists: true)
+        .splitCsv(header: true)
+        .map { row ->
+            tuple(
+                [id: row.sample],
+                file(row.sc_adata, checkIfExists: true),
+                file(row.sp_adata, checkIfExists: true),
+            )
+        }
+
+    if (params.dotpy.use_gpu) {
+        DOTPY_GPU(ch_input)
+    }
+    else {
+        DOTPY(ch_input)
+    }
 }
