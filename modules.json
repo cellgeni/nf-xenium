@@ -88,7 +88,7 @@
           "segtraq/qc": {
             "branch": "develop",
             "git_sha": "2c3a07ef8200a3e9a23cb001bc581182b7672770",
-            "installed_by": ["modules", "segtraq_qc"]
+            "installed_by": ["segtraq_qc"]
           },
           "segtraq/regionsimilarity": {
             "branch": "develop",
@@ -157,7 +157,7 @@
           },
           "segtraq_qc": {
             "branch": "develop",
-            "git_sha": "4330c61c4ca04434edc7614e851581aa2bb19223",
+            "git_sha": "dd99465d3493995dd71b81b54a3361b6baaca876",
             "installed_by": ["subworkflows"]
           },
           "terra": {
