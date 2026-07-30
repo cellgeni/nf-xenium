@@ -243,7 +243,7 @@ queue in your run config:
 process {
     withName: PROSEG {
         memory = { 120.GB * (2 ** (task.attempt - 1)) }
-        time = '2.d'
+        time = 2.d
         queue = 'long'
     }
 }
