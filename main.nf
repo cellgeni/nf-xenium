@@ -11,8 +11,7 @@ include { SPATIALDATA_XENIUMBUNDLE                } from './modules/local/spatia
 include { SEGTRAQ_QC_BEFORE_RESEG ; SEGTRAQ_QC_AFTER_RESEG ; MULTIQC_BEFORE_RESEG ; MULTIQC_AFTER_RESEG } from './workflows/qc.nf'
 include { MIRRORXENIUM                            } from './modules/local/mirrorxenium/main'
 include { XENIUM_BUNDLE_INPUTS                    } from './workflows/xenium_bundle_inputs.nf'
-include { DOTPY_GPU                               } from './modules/local/dotpy/main.nf'
-include { DOTPY                                   } from './modules/local/dotpy/main.nf'
+include { DOTPY                                    } from './modules/local/dotpy/main.nf'
 
 workflow {
     def export_spatialdata = params.export_spatialdata instanceof Boolean
@@ -376,10 +375,5 @@ workflow RUN_DOTPY {
             )
         }
 
-    if (params.dotpy.use_gpu) {
-        DOTPY_GPU(ch_input)
-    }
-    else {
-        DOTPY(ch_input)
-    }
+    DOTPY(ch_input)
 }
