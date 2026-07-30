@@ -40,9 +40,9 @@ def _pp_adatas_compat(ad_sc, ad_sp, genes=None):
     Tangram has moved preprocessing helper across versions.
     """
     try:
-        preprocess = tg.pp_adatas            # older tangram
+        preprocess = tg.pp_adatas  # older tangram
     except AttributeError:
-        preprocess = tg.utils.pp_adatas      # tangram-sc >= 1.0.4
+        preprocess = tg.utils.pp_adatas  # tangram-sc >= 1.0.4
     preprocess(ad_sc, ad_sp, genes=genes)
 
 
@@ -66,7 +66,9 @@ def _normalize_rows(mat):
         return (mat.T * inv).T
 
 
-def _subsample_adata(ad_sc, max_cells: int, cell_type_label: str | None = None, seed: int = 42):
+def _subsample_adata(
+    ad_sc, max_cells: int, cell_type_label: str | None = None, seed: int = 42
+):
     """
     Subsample AnnData to max_cells, optionally preserving cell type distribution.
 
@@ -82,10 +84,14 @@ def _subsample_adata(ad_sc, max_cells: int, cell_type_label: str | None = None, 
     n_cells = ad_sc.n_obs
 
     if n_cells <= max_cells:
-        print(f"[Tangram] scRNA-seq has {n_cells:,} cells (under {max_cells:,} threshold, no subsampling needed)")
+        print(
+            f"[Tangram] scRNA-seq has {n_cells:,} cells (under {max_cells:,} threshold, no subsampling needed)"
+        )
         return ad_sc
 
-    print(f"[Tangram] WARNING: scRNA-seq has {n_cells:,} cells, which may cause memory issues.")
+    print(
+        f"[Tangram] WARNING: scRNA-seq has {n_cells:,} cells, which may cause memory issues."
+    )
     print(f"[Tangram] Subsampling to {max_cells:,} representative cells...")
 
     np.random.seed(seed)
@@ -107,16 +113,24 @@ def _subsample_adata(ad_sc, max_cells: int, cell_type_label: str | None = None, 
 
         # If we sampled too many, trim to max_cells
         if len(sample_indices) > max_cells:
-            sample_indices = np.random.choice(sample_indices, size=max_cells, replace=False)
+            sample_indices = np.random.choice(
+                sample_indices, size=max_cells, replace=False
+            )
 
         ad_sc_sub = ad_sc[sample_indices, :].copy()
-        print(f"[Tangram] Stratified subsampling complete: {ad_sc_sub.n_obs:,} cells retained")
-        print(f"[Tangram] Cell type distribution preserved across {len(cell_types.unique())} cell types")
+        print(
+            f"[Tangram] Stratified subsampling complete: {ad_sc_sub.n_obs:,} cells retained"
+        )
+        print(
+            f"[Tangram] Cell type distribution preserved across {len(cell_types.unique())} cell types"
+        )
     else:
         # Random sampling
         sample_indices = np.random.choice(n_cells, size=max_cells, replace=False)
         ad_sc_sub = ad_sc[sample_indices, :].copy()
-        print(f"[Tangram] Random subsampling complete: {ad_sc_sub.n_obs:,} cells retained")
+        print(
+            f"[Tangram] Random subsampling complete: {ad_sc_sub.n_obs:,} cells retained"
+        )
 
     return ad_sc_sub
 
@@ -127,42 +141,100 @@ def main():
     )
     parser.add_argument("-s", "--scrna", required=True, help="Path to scRNA .h5ad")
     parser.add_argument("-p", "--spatial", required=True, help="Path to spatial .h5ad")
-    parser.add_argument('-m', '--markers', required=False, default=None, help="Optional markers CSV (genes to use for training).")
-    parser.add_argument("-t", "--tech", default="h5ad", help="Spatial tech (only 'h5ad' supported in this script).")
+    parser.add_argument(
+        "-m",
+        "--markers",
+        required=False,
+        default=None,
+        help="Optional markers CSV (genes to use for training).",
+    )
+    parser.add_argument(
+        "-t",
+        "--tech",
+        default="h5ad",
+        help="Spatial tech (only 'h5ad' supported in this script).",
+    )
     parser.add_argument("-o", "--outdir", required=True, help="Output directory")
-    parser.add_argument("--mode", default="cells", choices=["cells", "clusters"], help="Mapping mode (default: cells)")
-    parser.add_argument("-c", "--cluster-label", default=None,
-                        help="Obs column with cluster IDs (required if --mode clusters)")
-    parser.add_argument("-d", "--device", default="cpu",
-                        help="Compute device: 'cpu', 'cuda', 'cuda:0', etc. Default: cpu")
+    parser.add_argument(
+        "--mode",
+        default="cells",
+        choices=["cells", "clusters"],
+        help="Mapping mode (default: cells)",
+    )
+    parser.add_argument(
+        "-c",
+        "--cluster-label",
+        default=None,
+        help="Obs column with cluster IDs (required if --mode clusters)",
+    )
+    parser.add_argument(
+        "-d",
+        "--device",
+        default="cpu",
+        help="Compute device: 'cpu', 'cuda', 'cuda:0', etc. Default: cpu",
+    )
 
     # Cell type label
-    parser.add_argument("--cell-type-label", required=True,
-                        help="Obs column in scRNA AnnData containing cell types (e.g. 'class_label').")
+    parser.add_argument(
+        "--cell-type-label",
+        required=True,
+        help="Obs column in scRNA AnnData containing cell types (e.g. 'class_label').",
+    )
 
     # Training parameters
-    parser.add_argument("--num-epochs", type=int, default=None,
-                        help="Number of training epochs (default: 1000)")
-    parser.add_argument("--learning-rate", type=float, default=None,
-                        help="Learning rate for training (default: 0.1)")
+    parser.add_argument(
+        "--num-epochs",
+        type=int,
+        default=None,
+        help="Number of training epochs (default: 1000)",
+    )
+    parser.add_argument(
+        "--learning-rate",
+        type=float,
+        default=None,
+        help="Learning rate for training (default: 0.1)",
+    )
 
     # Subsampling parameters
-    parser.add_argument("--subsample", action="store_true",
-                        help="Enable subsampling of scRNA-seq data to reduce memory usage")
-    parser.add_argument("--max-cells", type=int, default=10000,
-                        help="Maximum number of cells to use from scRNA-seq when subsampling (default: 10000)")
-    parser.add_argument("--subsample-seed", type=int, default=42,
-                        help="Random seed for subsampling reproducibility (default: 42)")
+    parser.add_argument(
+        "--subsample",
+        action="store_true",
+        help="Enable subsampling of scRNA-seq data to reduce memory usage",
+    )
+    parser.add_argument(
+        "--max-cells",
+        type=int,
+        default=10000,
+        help="Maximum number of cells to use from scRNA-seq when subsampling (default: 10000)",
+    )
+    parser.add_argument(
+        "--subsample-seed",
+        type=int,
+        default=42,
+        help="Random seed for subsampling reproducibility (default: 42)",
+    )
 
     # Outputs
-    parser.add_argument("--save-props-csv", action="store_true",
-                        help="Also save tangram cell-type proportions as CSV.")
-    parser.add_argument("--ct-props-key", default="tangram_ct_props",
-                        help="Key for storing cell-type proportions in adata_sp.obsm (default: tangram_ct_props).")
-    parser.add_argument("--ct-max-key", default="tangram_ct_max",
-                        help="Column name for hard label in adata_sp.obs (default: tangram_ct_max).")
-    parser.add_argument("--ct-max-score-key", default="tangram_ct_max_score",
-                        help="Column name for the max proportion score in adata_sp.obs.")
+    parser.add_argument(
+        "--save-props-csv",
+        action="store_true",
+        help="Also save tangram cell-type proportions as CSV.",
+    )
+    parser.add_argument(
+        "--ct-props-key",
+        default="tangram_ct_props",
+        help="Key for storing cell-type proportions in adata_sp.obsm (default: tangram_ct_props).",
+    )
+    parser.add_argument(
+        "--ct-max-key",
+        default="tangram_ct_max",
+        help="Column name for hard label in adata_sp.obs (default: tangram_ct_max).",
+    )
+    parser.add_argument(
+        "--ct-max-score-key",
+        default="tangram_ct_max_score",
+        help="Column name for the max proportion score in adata_sp.obs.",
+    )
 
     args = parser.parse_args()
     os.makedirs(args.outdir, exist_ok=True)
@@ -170,27 +242,37 @@ def main():
     # Guard against gzipped inputs
     for p, label in [(args.scrna, "scRNA"), (args.spatial, "spatial")]:
         if p.endswith(".h5ad.gz"):
-            sys.exit(f"[Tangram] ERROR: {label} file '{p}' is gzipped (.h5ad.gz). "
-                     f"Please gunzip to a plain .h5ad first.")
+            sys.exit(
+                f"[Tangram] ERROR: {label} file '{p}' is gzipped (.h5ad.gz). "
+                f"Please gunzip to a plain .h5ad first."
+            )
 
     print(f"[Tangram] Reading scRNA:   {args.scrna}")
     ad_sc = sc.read_h5ad(args.scrna)
 
     print(f"[Tangram] Reading spatial: {args.spatial}")
     if args.tech.lower() != "h5ad":
-        print("[Tangram] Warning: only 'h5ad' loading is supported here; reading as h5ad.")
+        print(
+            "[Tangram] Warning: only 'h5ad' loading is supported here; reading as h5ad."
+        )
     ad_sp = sc.read_h5ad(args.spatial)
 
     if args.cell_type_label not in ad_sc.obs.columns:
-        avail = ", ".join(ad_sc.obs.columns[:30]) + (" ..." if ad_sc.obs.shape[1] > 30 else "")
-        sys.exit(f"[Tangram] ERROR: --cell-type-label '{args.cell_type_label}' not found in ad_sc.obs. "
-                 f"Available columns (truncated): {avail}")
+        avail = ", ".join(ad_sc.obs.columns[:30]) + (
+            " ..." if ad_sc.obs.shape[1] > 30 else ""
+        )
+        sys.exit(
+            f"[Tangram] ERROR: --cell-type-label '{args.cell_type_label}' not found in ad_sc.obs. "
+            f"Available columns (truncated): {avail}"
+        )
 
     markers = _read_markers(args.markers)
     if markers:
         print(f"[Tangram] Loaded {len(markers)} marker genes from {args.markers}")
     else:
-        print("[Tangram] No markers provided; Tangram will use intersecting genes (default preprocessing).")
+        print(
+            "[Tangram] No markers provided; Tangram will use intersecting genes (default preprocessing)."
+        )
 
     print("[Tangram] Preprocessing (harmonize gene space, normalize/log)...")
     _pp_adatas_compat(ad_sc, ad_sp, genes=markers)
@@ -201,7 +283,7 @@ def main():
             ad_sc,
             max_cells=args.max_cells,
             cell_type_label=args.cell_type_label,
-            seed=args.subsample_seed
+            seed=args.subsample_seed,
         )
 
         # ===== FIX: Filter genes with zero expression after subsampling =====
@@ -218,7 +300,9 @@ def main():
 
         # Re-harmonize gene space after filtering
         common_genes = sorted(list(set(ad_sc.var_names) & set(ad_sp.var_names)))
-        print(f"[Tangram] Gene filtering: {n_genes_before} → {len(common_genes)} genes (removed {n_genes_before - len(common_genes)} zero-expression genes)")
+        print(
+            f"[Tangram] Gene filtering: {n_genes_before} → {len(common_genes)} genes (removed {n_genes_before - len(common_genes)} zero-expression genes)"
+        )
 
         ad_sc = ad_sc[:, common_genes].copy()
         ad_sp = ad_sp[:, common_genes].copy()
@@ -228,30 +312,42 @@ def main():
         _pp_adatas_compat(ad_sc, ad_sp, genes=markers)
         # ===== END FIX =====
     else:
-        print(f"[Tangram] Subsampling disabled. Using all {ad_sc.n_obs:,} cells from scRNA-seq.")
+        print(
+            f"[Tangram] Subsampling disabled. Using all {ad_sc.n_obs:,} cells from scRNA-seq."
+        )
 
     # Device sanity (Tangram uses torch under the hood)
     dev = args.device.strip()
     dev_l = dev.lower()
     if dev_l != "cpu" and not dev_l.startswith("cuda"):
-        print(f"[Tangram] Warning: device '{args.device}' not recognized; falling back to CPU.")
+        print(
+            f"[Tangram] Warning: device '{args.device}' not recognized; falling back to CPU."
+        )
         dev = "cpu"
 
     # Clusters mode checks
     if args.mode == "clusters":
         if not args.cluster_label:
-            sys.exit("[Tangram] ERROR: --cluster-label is required when --mode clusters")
+            sys.exit(
+                "[Tangram] ERROR: --cluster-label is required when --mode clusters"
+            )
         if args.cluster_label not in ad_sc.obs.columns:
-            avail = ", ".join(ad_sc.obs.columns[:30]) + (" ..." if ad_sc.obs.shape[1] > 30 else "")
-            sys.exit(f"[Tangram] ERROR: --cluster-label '{args.cluster_label}' not found in ad_sc.obs. "
-                     f"Available columns (truncated): {avail}")
+            avail = ", ".join(ad_sc.obs.columns[:30]) + (
+                " ..." if ad_sc.obs.shape[1] > 30 else ""
+            )
+            sys.exit(
+                f"[Tangram] ERROR: --cluster-label '{args.cluster_label}' not found in ad_sc.obs. "
+                f"Available columns (truncated): {avail}"
+            )
 
     # Set training parameters with defaults
     num_epochs = args.num_epochs if args.num_epochs is not None else 1000
     learning_rate = args.learning_rate if args.learning_rate is not None else 0.1
 
     print(f"[Tangram] Running mapping (mode={args.mode}, device={dev}) ...")
-    print(f"[Tangram] Training parameters: num_epochs={num_epochs}, learning_rate={learning_rate}")
+    print(
+        f"[Tangram] Training parameters: num_epochs={num_epochs}, learning_rate={learning_rate}"
+    )
 
     ad_map = tg.map_cells_to_space(
         adata_sc=ad_sc,
@@ -261,7 +357,7 @@ def main():
         device=dev,
         num_epochs=num_epochs,
         learning_rate=learning_rate,
-        density_prior='rna_count_based',
+        density_prior="rna_count_based",
     )
 
     print("[Tangram] Projecting genes ...")
@@ -292,9 +388,9 @@ def main():
     # compute (spatial x types) = (spatial x cells) @ (cells x types)
     # Note: ad_map is (cells x spatial), so transpose first
     if sparse.issparse(M):
-        props = (M.T @ onehot_mat)  # yields dense np.ndarray (spatial x types)
+        props = M.T @ onehot_mat  # yields dense np.ndarray (spatial x types)
     else:
-        props = (M.T.dot(onehot_mat))
+        props = M.T.dot(onehot_mat)
 
     # normalize each spatial row to sum to 1 => proportions
     props = _normalize_rows(props)
@@ -336,7 +432,9 @@ def main():
 
     if args.save_props_csv:
         csv_path = os.path.join(args.outdir, "tangram_celltype_props.csv")
-        pd.DataFrame(props_dense, index=ad_sp_ct.obs_names, columns=ct_categories).to_csv(csv_path)
+        pd.DataFrame(
+            props_dense, index=ad_sp_ct.obs_names, columns=ct_categories
+        ).to_csv(csv_path)
         print(f"[Tangram] Saved cell-type proportions CSV → {csv_path}")
 
     with open(out_log, "w") as f:
@@ -345,13 +443,17 @@ def main():
         f.write(f"Training: num_epochs={num_epochs}, learning_rate={learning_rate}\n")
         f.write(f"Cell type label (scRNA obs): {args.cell_type_label}\n")
         if args.subsample:
-            f.write(f"Subsampling: enabled (max_cells={args.max_cells}, seed={args.subsample_seed})\n")
+            f.write(
+                f"Subsampling: enabled (max_cells={args.max_cells}, seed={args.subsample_seed})\n"
+            )
         else:
             f.write(f"Subsampling: disabled\n")
         if args.mode == "clusters":
             f.write(f"Cluster label: {args.cluster_label}\n")
         f.write(f"Markers: {args.markers if args.markers else 'None'}\n")
-        f.write(f"Saved: {out_map_h5ad}\nSaved: {out_ge_h5ad}\nSaved: {out_sp_ct_h5ad}\n")
+        f.write(
+            f"Saved: {out_map_h5ad}\nSaved: {out_ge_h5ad}\nSaved: {out_sp_ct_h5ad}\n"
+        )
         f.write("Done.\n")
     print(f"[Tangram] Log written → {out_log}")
 

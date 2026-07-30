@@ -33,20 +33,32 @@ def plot_training_scores(adata_map, bins=10, alpha=0.7, save_path=None):
     axs_f[0].set_title("Distribution of training scores")
 
     sns.scatterplot(
-        data=df, y="train_score", x="sparsity_sc",
-        ax=axs_f[1], alpha=alpha, color="coral"
+        data=df,
+        y="train_score",
+        x="sparsity_sc",
+        ax=axs_f[1],
+        alpha=alpha,
+        color="coral",
     )
     axs_f[1].set_title("score vs sparsity (single cells)")
 
     sns.scatterplot(
-        data=df, y="train_score", x="sparsity_sp",
-        ax=axs_f[2], alpha=alpha, color="coral"
+        data=df,
+        y="train_score",
+        x="sparsity_sp",
+        ax=axs_f[2],
+        alpha=alpha,
+        color="coral",
     )
     axs_f[2].set_title("score vs sparsity (spatial)")
 
     sns.scatterplot(
-        data=df, y="train_score", x="sparsity_diff",
-        ax=axs_f[3], alpha=alpha, color="coral"
+        data=df,
+        y="train_score",
+        x="sparsity_diff",
+        ax=axs_f[3],
+        alpha=alpha,
+        color="coral",
     )
     axs_f[3].set_title("score vs sparsity (sp - sc)")
 
@@ -61,17 +73,33 @@ def plot_training_scores(adata_map, bins=10, alpha=0.7, save_path=None):
 
 def main():
     parser = argparse.ArgumentParser(description="Plot Tangram training diagnostics.")
-    parser.add_argument("-i", "--input", required=True, help="Mapped AnnData (.h5ad) file")
-    parser.add_argument("-o", "--output", default="training_scores.png", help="Output figure path (PNG/PDF)")
-    parser.add_argument("--bins", type=int, default=10, help="Number of bins for histogram (default=10)")
-    parser.add_argument("--alpha", type=float, default=0.7, help="Opacity for scatterplots (default=0.7)")
+    parser.add_argument(
+        "-i", "--input", required=True, help="Mapped AnnData (.h5ad) file"
+    )
+    parser.add_argument(
+        "-o",
+        "--output",
+        default="training_scores.png",
+        help="Output figure path (PNG/PDF)",
+    )
+    parser.add_argument(
+        "--bins", type=int, default=10, help="Number of bins for histogram (default=10)"
+    )
+    parser.add_argument(
+        "--alpha",
+        type=float,
+        default=0.7,
+        help="Opacity for scatterplots (default=0.7)",
+    )
 
     args = parser.parse_args()
 
     print(f"[Tangram] Reading mapped AnnData: {args.input}")
     adata_map = sc.read_h5ad(args.input)
 
-    plot_training_scores(adata_map, bins=args.bins, alpha=args.alpha, save_path=args.output)
+    plot_training_scores(
+        adata_map, bins=args.bins, alpha=args.alpha, save_path=args.output
+    )
 
 
 if __name__ == "__main__":

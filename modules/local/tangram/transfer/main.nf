@@ -19,23 +19,23 @@ process TANGRAM_TRANSFER {
     val subsample_seed
 
     output:
-    tuple val(meta), path("tangram_aligned.h5ad"),                emit: mapped
-    tuple val(meta), path("tangram_gene_proj.h5ad"),              emit: geneproj
+    tuple val(meta), path("tangram_aligned.h5ad"), emit: mapped
+    tuple val(meta), path("tangram_gene_proj.h5ad"), emit: geneproj
     tuple val(meta), path("spatial_with_tangram_celltypes.h5ad"), emit: spatial_ct
-    path "figures/*.png",                                         optional: true, emit: figures
-    path "tangram.log",                                           emit: log
+    path "figures/*.png", optional: true, emit: figures
+    path "tangram.log", emit: log
     tuple val("${task.process}"), val('tangram'), eval('python3 -c "import tangram; print(tangram.__version__)"'), emit: versions, topic: versions
 
     when:
     task.ext.when == null || task.ext.when
 
     script:
-    def args          = task.ext.args ?: ''
-    def markers_arg   = markers.name != 'NO_FILE' && markers.size() > 0 ? "--markers ${markers}" : ""
-    def cluster_arg   = cluster_label ? "--cluster-label ${cluster_label}" : ""
-    def subsample_arg = subsample     ? "--subsample" : ""
-    def epochs_arg    = num_epochs    ? "--num-epochs ${num_epochs}" : ""
-    def lr_arg        = learning_rate ? "--learning-rate ${learning_rate}" : ""
+    def args = task.ext.args ?: ''
+    def markers_arg = markers.name != 'NO_FILE' && markers.size() > 0 ? "--markers ${markers}" : ""
+    def cluster_arg = cluster_label ? "--cluster-label ${cluster_label}" : ""
+    def subsample_arg = subsample ? "--subsample" : ""
+    def epochs_arg = num_epochs ? "--num-epochs ${num_epochs}" : ""
+    def lr_arg = learning_rate ? "--learning-rate ${learning_rate}" : ""
     """
     unset PYTHONPATH
     unset PYTHONHOME

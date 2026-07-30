@@ -1,6 +1,6 @@
-include { XENIUM_BUNDLE_TO_H5AD } from '../modules/local/bundle2h5ad/main.nf'
+include { XENIUM_BUNDLE_TO_H5AD              } from '../modules/local/bundle2h5ad/main.nf'
 include { TANGRAM_TRANSFER as TANGRAM_MODULE } from '../modules/local/tangram/transfer/main.nf'
-include { XENIUM_INTEGRATE_WITH_TYPE } from '../modules/local/integrate_analysis/main.nf'
+include { XENIUM_INTEGRATE_WITH_TYPE         } from '../modules/local/integrate_analysis/main.nf'
 
 workflow TANGRAM {
   take:
@@ -8,13 +8,13 @@ workflow TANGRAM {
   ref_h5ad // val: Path to reference h5ad file
 
   main:
-  def ch_versions = Channel.empty()
+  def ch_versions = channel.empty()
 
   // 1) Bundle -> h5ad
   XENIUM_BUNDLE_TO_H5AD(ch_bundles)
 
   // 2) Combine into Tangram inputs; empty markers file created inline
-  def ch_markers = Channel.of('').collectFile(name: 'markers.tsv')
+  def ch_markers = channel.of('').collectFile(name: 'markers.tsv')
 
   XENIUM_BUNDLE_TO_H5AD.out.h5ad
     .combine(ch_markers)
@@ -45,7 +45,7 @@ workflow TANGRAM {
   else {
     ch_bundles
       .join(TANGRAM_MODULE.out.spatial_ct, by: 0)
-      .map { meta, bundle_dir, spatial_ct ->
+      .map { meta, _bundle_dir, spatial_ct ->
         tuple(meta, file(meta.bundle_abs_path), spatial_ct, meta.id)
       }
       .flatMap { meta, bundle, h5ad, sample_name ->
@@ -59,8 +59,8 @@ workflow TANGRAM {
   }
 
   emit:
-  mapped = TANGRAM_MODULE.out.mapped // channel: [ val(meta), path(tangram_aligned.h5ad) ]
-  geneproj = TANGRAM_MODULE.out.geneproj // channel: [ val(meta), path(tangram_gene_proj.h5ad) ]
+  mapped     = TANGRAM_MODULE.out.mapped // channel: [ val(meta), path(tangram_aligned.h5ad) ]
+  geneproj   = TANGRAM_MODULE.out.geneproj // channel: [ val(meta), path(tangram_gene_proj.h5ad) ]
   spatial_ct = TANGRAM_MODULE.out.spatial_ct // channel: [ val(meta), path(spatial_with_tangram_celltypes.h5ad) ]
-  versions = ch_versions // channel: versions
+  versions   = ch_versions // channel: versions
 }
