@@ -38,14 +38,14 @@ process SEGGER_PREDICT {
         --transcripts_file ${transcripts} \\
         --benchmarks_dir ${meta.id}_benchmarks_dir \\
         --num_workers ${task.cpus} \\
-        --batch_size ${task.ext.batch_size} \\
-        --use_cc ${task.ext.cc_analysis} \\
+        --batch_size ${task.batch_size} \\
+        --use_cc ${task.cc_analysis} \\
         --knn_method ${params.segger_knn_method} \\
         ${args}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        segger: ${task.ext.version}
+        segger: ${task.version}
     END_VERSIONS
     """
 
@@ -54,7 +54,7 @@ process SEGGER_PREDICT {
     mkdir -p benchmarks_dir/
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        segger: ${task.ext.version}
+        segger: ${task.version}
     END_VERSIONS
     """
 }
