@@ -4,7 +4,7 @@ include { SPATIAL_TERRA                           } from './modules/sanger-cellg
 include { SPATIAL_SCRAFTPALOM                     } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
 include { INTEGRATE_ANALYSIS_OMERO                } from './workflows/main.nf'
 include { SEGGER_PREDICT                          } from './subworkflows/sanger-cellgeni/segger_predict/main'
-include { TANGRAM                                 } from './workflows/tangram.nf'
+include { TANGRAM_RUN                             } from './workflows/tangram.nf'
 include { XENIUMRANGER_IMPORT_SEGMENTATION        } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
 include { GEOJSON_PIXELSTOMICRONS                 } from './modules/local/geojson/pixelstomicrons/main.nf'
 include { SPATIALDATA_XENIUMBUNDLE                } from './modules/local/spatialdata/xeniumbundle/main.nf'
@@ -294,7 +294,7 @@ workflow RUN_TANGRAM {
             tuple([id: dir.getBaseName(), bundle_abs_path: abs_path.toString()], dir)
         }
 
-    TANGRAM(ch_bundles, ref_file)
+    TANGRAM_RUN(ch_bundles, ref_file)
 }
 
 workflow RUN_PALOM {
