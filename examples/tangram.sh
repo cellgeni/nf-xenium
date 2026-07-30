@@ -21,13 +21,12 @@ nextflow run "$(dirname "$0")/../main.nf" \
     -entry RUN_TANGRAM \
     --bundle "$BUNDLE" \
     --ref_h5ad "$REF_H5AD" \
-    --cell_type_label "annotation_granular" \
-    --tangram_num_epochs 500 \
-    --tangram_learning_rate 0.05 \
-    --tangram_subsample true \
-    --tangram_max_cells 5000 \
     --add_imputed_genes true \
     --add_celltypes true \
     --save_format both \
     --outdir "$OUTDIR" \
     -resume
+
+# Tangram tool-specific settings (cell-type label, epochs, learning rate,
+# subsampling, device, etc.) are fixed in conf/modules.config's `withName:
+# TANGRAM` block as `ext.args`, rather than being CLI-configurable.
