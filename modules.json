@@ -123,7 +123,7 @@
           },
           "tangram": {
             "branch": "develop",
-            "git_sha": "0d62075c4a4f75dcb04ee459591422440f4fd0d6",
+            "git_sha": "b0e71654fb93be1e4fd57cdb3e589c8aa9c4e88e",
             "installed_by": ["modules"]
           }
         }
