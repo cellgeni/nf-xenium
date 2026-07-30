@@ -147,12 +147,12 @@
         "sanger-cellgeni": {
           "nichecompass": {
             "branch": "develop",
-            "git_sha": "6cf2172f9536202f14c5fdc954b1d29260ee6ee0",
+            "git_sha": "d61da2e0330f2194d4323f4ff8314bccf1358f57",
             "installed_by": ["subworkflows"]
           },
           "segger_predict": {
             "branch": "develop",
-            "git_sha": "8a0be240cf1f47ab3a795ef25d0bd54b82448671",
+            "git_sha": "d61da2e0330f2194d4323f4ff8314bccf1358f57",
             "installed_by": ["subworkflows"]
           },
           "segtraq_qc": {
