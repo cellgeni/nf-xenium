@@ -143,7 +143,8 @@ nextflow run main.nf \
 | `--cell_diameters` | `[30]` | Cell diameter setting for tiled segmentation. |
 | `--mirror` | `false` | Copy input bundles before processing. |
 | `--run_terra` | `false` | Export h5ad and run TERRA after Xenium Ranger import. WIP; only supported on Sanger FARM with `lsf,singularity` for now. |
-| `--run_segtraqqc` | `false` | Run pre- and post-resegmentation SegTraq QC. |
+| `--run_qc` | `false` | Run all QC outputs. Equivalent to `--run_multiqc true` plus `--segtraq_metrics all`, unless SegTraQ is explicitly disabled with `--segtraq_metrics none`. |
+| `--segtraq_metrics` | `[]` | SegTraQ metric groups to run before and after resegmentation. Leave empty to skip unless `--run_qc true`; use `all`, `none`, or any of `baseline`, `clustering_stability`, `region_similarity`, `volume`. |
 | `--run_multiqc` | `false` | Run MultiQC on input bundles and post-Xenium Ranger bundles. |
 | `--export_spatialdata` | `false` | Export SpatialData after Xenium Ranger import. |
 | `--run_nichecompass` | `false` | Run NicheCompass on the exported h5ad files. Requires `--cell_type_key`, `--sample_key`, `--counts_key`, and `--spatial_key`. |
@@ -196,25 +197,6 @@ set.
 
 ## FAQ
 
-### Why did the parquet-to-csv step fail with no useful error?
-
-The parquet-to-csv conversion can fail silently when the filesystem backing the
-Nextflow `work` directory is full. In that case `.command.out` and
-`.command.err` may be empty, but the generated `transcripts.csv.gz` can be
-truncated or incomplete.
-
-Check free space with `df -h` on the launch directory, `/tmp`, and any configured
-work directory. For large Xenium bundles, prefer placing the Nextflow work
-directory on scratch or Lustre storage:
-
-```bash
-nextflow run main.nf \
-  -profile local,docker \
-  -work-dir /path/to/scratch/nf-xenium-work \
-  --out_dir /path/to/output \
-  ...
-```
-
 ### How should I tune resources or model parameters?
 
 The default parameters are chosen to work well for common runs, but you may need
@@ -251,22 +233,16 @@ This should let you override the defaults without changing the pipeline logic.
 Please open an issue or contact the maintainers if you need to modify workflow
 or module code to complete a run.
 
-### Why did `PROSEG` or `PARQUET_TO_CSV` run out of memory or time?
+### Why did `PROSEG` run out of memory or time?
 
-`PROSEG` and `PARQUET_TO_CSV` can require high memory and long running time for
-large Xenium bundles. If either process is killed or times out, increase memory
-and also request a longer-running queue in your run config:
+`PROSEG` can require high memory and long running time for large Xenium bundles.
+If it is killed or times out, increase memory and also request a longer-running
+queue in your run config:
 
 ```groovy
 process {
     withName: PROSEG {
         memory = { 120.GB * (2 ** (task.attempt - 1)) }
-        time = '2.d'
-        queue = 'long'
-    }
-
-    withName: PARQUET_TO_CSV {
-        memory = { 160.GB * (2 ** (task.attempt - 1)) }
         time = '2.d'
         queue = 'long'
     }

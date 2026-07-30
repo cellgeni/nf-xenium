@@ -1,44 +1,44 @@
-include { SEGGER_CREATE_TRAIN_PREDICT } from '../subworkflows/local/segger_create_train_predict'
-include { NICHECOMPASS } from '../subworkflows/sanger-cellgeni/nichecompass/main'
+include { SEGGER_CREATE_TRAIN_PREDICT                         } from '../subworkflows/local/segger_create_train_predict'
+include { NICHECOMPASS                                        } from '../subworkflows/sanger-cellgeni/nichecompass/main'
 include {
   TILED_SEGMENTATION as TILED_SEGMENTATION_CELLPOSE ;
   TILED_SEGMENTATION as TILED_SEGMENTATION_INSTANSEG ;
   TILED_SEGMENTATION as TILED_SEGMENTATION_BAYSOR_RUN
 } from '../subworkflows/sanger-cellgeni/tiled_segmentation/main'
-include { PROSEG_PRESET_PROSEG2BAYSOR } from '../subworkflows/local/proseg_subprocess.nf'
-include { TERRA } from '../subworkflows/sanger-cellgeni/terra/main'
-include { SEGGER_PREDICT } from '../subworkflows/sanger-cellgeni/segger_predict/main'
+include { PROSEG_PRESET_PROSEG2BAYSOR                         } from '../subworkflows/local/proseg_subprocess.nf'
+include { TERRA                                               } from '../subworkflows/sanger-cellgeni/terra/main'
+include { SEGGER_PREDICT                                      } from '../subworkflows/sanger-cellgeni/segger_predict/main'
 include { BAYSOR_RUN as BAYSOR_RUN_SEGFREE ; BAYSOR_RUN as BAYSOR_RUN_WITH_PRIOR } from '../modules/local/baysor/run/main'
 
-include { COPY_XENIUM_BUNDLE } from '../modules/local/copy_xenium_bundle/main'
-include { OMERO_ANNOT_XENIUM } from '../modules/local/omero_annot_xenium/main'
-include { XENIUM_INTEGRATE } from '../modules/local/integrate_analysis/main'
-include { RASTERIO_RASTERIZE } from '../modules/sanger-cellgeni/rasterio/rasterize/main'
-include { STARDIST } from '../modules/sanger-cellgeni/stardist/main'
+include { COPY_XENIUM_BUNDLE                                  } from '../modules/local/copy_xenium_bundle/main'
+include { OMERO_ANNOT_XENIUM                                  } from '../modules/local/omero_annot_xenium/main'
+include { XENIUM_INTEGRATE                                    } from '../modules/local/integrate_analysis/main'
+include { RASTERIO_RASTERIZE                                  } from '../modules/sanger-cellgeni/rasterio/rasterize/main'
+include { STARDIST                                            } from '../modules/sanger-cellgeni/stardist/main'
 
 
 // Define workflow input params
-params.bundles_csv = null
+params.bundles_csv                  = null
 
-params.expansion_distance = 0
-params.coordinate_transform = []
-params.nuclei = []
-params.cells = []
-params.transcript_assignment = []
-params.viz_polygons = []
+params.expansion_distance           = 0
+params.coordinate_transform         = []
+params.nuclei                       = []
+params.cells                        = []
+params.transcript_assignment        = []
+params.viz_polygons                 = []
 // "microns" or "pixels"
 params.default_transcript_file_name = "transcripts.parquet"
-params.default_image_file_path = "morphology_focus/morphology_focus_0000.ome.tif"
-params.manifest_sep = ","
-params.segmentation_methods = ["proseg"]
-params.units = params.containsKey('units') && params.units ? params.units : null
-params.baysor_prior_method = "cellpose"
-params.baysor_config = []
-params.baysor_scale = 30
+params.default_image_file_path      = "morphology_focus/morphology_focus_0000.ome.tif"
+params.manifest_sep                 = ","
+params.segmentation_methods         = ["proseg"]
+params.units                        = params.containsKey('units') && params.units ? params.units : null
+params.baysor_prior_method          = "cellpose"
+params.baysor_config                = []
+params.baysor_scale                 = 30
 // Tiled-segmentation params
-params.cell_diameters = [30]
-params.out_dir = null
-params.export_spatialdata = false
+params.cell_diameters               = [30]
+params.out_dir                      = null
+params.export_spatialdata           = false
 
 
 workflow RESEGMENTATION {
@@ -80,14 +80,14 @@ workflow RESEGMENTATION {
   }
 
   if ("proseg" in selected_method_set) {
-    def ch_proseg_bundles = ch_method_bundles.filter { meta, bundle -> meta.segmentation_method == "proseg" }
-    def ch_proseg_transcripts = ch_method_transcripts.filter { meta, transcripts -> meta.segmentation_method == "proseg" }
+    def ch_proseg_bundles = ch_method_bundles.filter { meta, _bundle -> meta.segmentation_method == "proseg" }
+    def ch_proseg_transcripts = ch_method_transcripts.filter { meta, _transcripts -> meta.segmentation_method == "proseg" }
     PROSEG_PRESET_PROSEG2BAYSOR(ch_proseg_bundles, ch_proseg_transcripts)
     ch_proseg_result = PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons
   }
 
   if ("baysor_segfree" in selected_method_set) {
-    def ch_baysor_segfree_transcripts = ch_method_transcripts.filter { meta, transcripts -> meta.segmentation_method == "baysor_segfree" }
+    def ch_baysor_segfree_transcripts = ch_method_transcripts.filter { meta, _transcripts -> meta.segmentation_method == "baysor_segfree" }
     def ch_baysor_segfree_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
     BAYSOR_RUN_SEGFREE(ch_baysor_segfree_transcripts, [], ch_baysor_segfree_config, params.baysor_scale ?: 30)
     ch_baysor_segfree_result = BAYSOR_RUN_SEGFREE.out.segmentation
@@ -95,7 +95,7 @@ workflow RESEGMENTATION {
 
   if ("cellpose" in selected_method_set) {
     def ch_cellpose_images = ch_method_bundles
-      .filter { meta, bundle -> meta.segmentation_method == "cellpose" }
+      .filter { meta, _bundle -> meta.segmentation_method == "cellpose" }
       .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
     TILED_SEGMENTATION_CELLPOSE(ch_cellpose_images, "CELLPOSE")
     ch_cellpose_result = TILED_SEGMENTATION_CELLPOSE.out.geojson
@@ -119,7 +119,7 @@ workflow RESEGMENTATION {
 
   if ("baysor_run" in selected_method_set) {
     def ch_baysor_run_images = ch_method_bundles
-      .filter { meta, bundle -> meta.segmentation_method == "baysor_run" }
+      .filter { meta, _bundle -> meta.segmentation_method == "baysor_run" }
       .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
     def ch_baysor_run_transcripts = ch_method_transcripts.filter { meta, transcripts -> meta.segmentation_method == "baysor_run" }
     def baysor_run_tiled_method = params.baysor_prior_method?.toUpperCase()

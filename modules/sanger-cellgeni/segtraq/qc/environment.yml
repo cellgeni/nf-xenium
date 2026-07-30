@@ -4,4 +4,5 @@ channels:
   - conda-forge
   - bioconda
 dependencies:
-  - "segtraq"
+  - "segtraq=0.0.5"
+  - "spatialdata-io=0.7.1"
