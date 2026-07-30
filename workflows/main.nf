@@ -74,7 +74,7 @@ workflow RESEGMENTATION {
   def ch_baysor_run_result = channel.empty()
 
   if ("segger" in selected_method_set) {
-    def ch_segger_bundles = ch_method_bundles.filter { meta, bundle -> meta.segmentation_method == "segger" }
+    def ch_segger_bundles = ch_method_bundles.filter { meta, _bundle -> meta.segmentation_method == "segger" }
     SEGGER_PREDICT(ch_segger_bundles)
     ch_segger_result = SEGGER_PREDICT.out.geojson
   }
@@ -103,7 +103,7 @@ workflow RESEGMENTATION {
 
   if ("stardist" in selected_method_set) {
     def ch_stardist_images = ch_method_bundles
-      .filter { meta, bundle -> meta.segmentation_method == "stardist" }
+      .filter { meta, _bundle -> meta.segmentation_method == "stardist" }
       .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
     STARDIST(ch_stardist_images)
     ch_stardist_result = STARDIST.out.geojson
@@ -111,7 +111,7 @@ workflow RESEGMENTATION {
 
   if ("instanseg" in selected_method_set) {
     def ch_instanseg_images = ch_method_bundles
-      .filter { meta, bundle -> meta.segmentation_method == "instanseg" }
+      .filter { meta, _bundle -> meta.segmentation_method == "instanseg" }
       .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
     TILED_SEGMENTATION_INSTANSEG(ch_instanseg_images, "INSTANSEG")
     ch_instanseg_result = TILED_SEGMENTATION_INSTANSEG.out.geojson
@@ -121,7 +121,7 @@ workflow RESEGMENTATION {
     def ch_baysor_run_images = ch_method_bundles
       .filter { meta, _bundle -> meta.segmentation_method == "baysor_run" }
       .map { meta, bundle -> tuple(meta, file("${bundle}/${params.default_image_file_path}", checkIfExists: true)) }
-    def ch_baysor_run_transcripts = ch_method_transcripts.filter { meta, transcripts -> meta.segmentation_method == "baysor_run" }
+    def ch_baysor_run_transcripts = ch_method_transcripts.filter { meta, _transcripts -> meta.segmentation_method == "baysor_run" }
     def baysor_run_tiled_method = params.baysor_prior_method?.toUpperCase()
     TILED_SEGMENTATION_BAYSOR_RUN(ch_baysor_run_images, baysor_run_tiled_method)
     RASTERIO_RASTERIZE(TILED_SEGMENTATION_BAYSOR_RUN.out.geojson.combine(ch_baysor_run_images, by: 0))
