@@ -120,6 +120,11 @@
             "branch": "develop",
             "git_sha": "f527ad5b226c64005b623a33170eaa467f8326ce",
             "installed_by": ["modules"]
+          },
+          "tangram": {
+            "branch": "develop",
+            "git_sha": "0d62075c4a4f75dcb04ee459591422440f4fd0d6",
+            "installed_by": ["modules"]
           }
         }
       },
