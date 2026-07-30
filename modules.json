@@ -75,29 +75,9 @@
             "git_sha": "032effa308052afd904a20befe17408f32f6d0c6",
             "installed_by": ["segger_predict"]
           },
-          "segtraq/baseline": {
-            "branch": "develop",
-            "git_sha": "1e8fafcd0a427fd9e0d5d702b16cbbe06b371002",
-            "installed_by": ["segtraq_qc"]
-          },
-          "segtraq/clusteringstability": {
-            "branch": "develop",
-            "git_sha": "bc32447a28a6a8a08e98c25c854efc12e2f35619",
-            "installed_by": ["segtraq_qc"]
-          },
           "segtraq/qc": {
             "branch": "develop",
             "git_sha": "2c3a07ef8200a3e9a23cb001bc581182b7672770",
-            "installed_by": ["segtraq_qc"]
-          },
-          "segtraq/regionsimilarity": {
-            "branch": "develop",
-            "git_sha": "28b0d342f57d6345426f952feb104e14a46819a7",
-            "installed_by": ["segtraq_qc"]
-          },
-          "segtraq/volume": {
-            "branch": "develop",
-            "git_sha": "1e8fafcd0a427fd9e0d5d702b16cbbe06b371002",
             "installed_by": ["segtraq_qc"]
           },
           "spatial/concath5ads": {
