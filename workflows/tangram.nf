@@ -1,8 +1,9 @@
-include { XENIUM_BUNDLE_TO_H5AD              } from '../modules/local/bundle2h5ad/main.nf'
-include { TANGRAM_TRANSFER as TANGRAM_MODULE } from '../modules/local/tangram/transfer/main.nf'
-include { XENIUM_INTEGRATE_WITH_TYPE         } from '../modules/local/integrate_analysis/main.nf'
+include { XENIUM_BUNDLE_TO_H5AD      } from '../modules/local/bundle2h5ad/main.nf'
+// include { TANGRAM_TRANSFER as TANGRAM_MODULE } from '../modules/local/tangram/transfer/main.nf'
+include { TANGRAM                    } from '../modules/sanger-cellgeni/tangram/main'
+include { XENIUM_INTEGRATE_WITH_TYPE } from '../modules/local/integrate_analysis/main.nf'
 
-workflow TANGRAM {
+workflow TANGRAM_RUN {
   take:
   ch_bundles // channel: [ val(meta), path(bundle_dir) ]  — meta must carry bundle_abs_path key
   ref_h5ad // val: Path to reference h5ad file
@@ -24,19 +25,10 @@ workflow TANGRAM {
     .set { ch_tangram_in }
 
   // 3) Run Tangram
-  TANGRAM_MODULE(
-    ch_tangram_in,
-    params.cell_type_label,
-    params.tangram_mode,
-    params.tangram_cluster_label ?: '',
-    params.tangram_device,
-    params.tangram_num_epochs,
-    params.tangram_learning_rate,
-    params.tangram_subsample,
-    params.tangram_max_cells,
-    params.tangram_subsample_seed,
+  TANGRAM(
+    ch_tangram_in
   )
-  ch_versions = ch_versions.mix(TANGRAM_MODULE.out.versions.first())
+  ch_versions = ch_versions.mix(TANGRAM.out.versions.first())
 
   // 4) Integrate — save_format drives output_type per item; 'both' emits two tasks per sample
   if (!(params.add_imputed_genes || params.add_celltypes)) {
@@ -44,7 +36,7 @@ workflow TANGRAM {
   }
   else {
     ch_bundles
-      .join(TANGRAM_MODULE.out.spatial_ct, by: 0)
+      .join(TANGRAM.out.spatial_ct, by: 0)
       .map { meta, _bundle_dir, spatial_ct ->
         tuple(meta, file(meta.bundle_abs_path), spatial_ct, meta.id)
       }
@@ -59,8 +51,8 @@ workflow TANGRAM {
   }
 
   emit:
-  mapped     = TANGRAM_MODULE.out.mapped // channel: [ val(meta), path(tangram_aligned.h5ad) ]
-  geneproj   = TANGRAM_MODULE.out.geneproj // channel: [ val(meta), path(tangram_gene_proj.h5ad) ]
-  spatial_ct = TANGRAM_MODULE.out.spatial_ct // channel: [ val(meta), path(spatial_with_tangram_celltypes.h5ad) ]
+  mapped     = TANGRAM.out.mapped // channel: [ val(meta), path(tangram_aligned.h5ad) ]
+  geneproj   = TANGRAM.out.geneproj // channel: [ val(meta), path(tangram_gene_proj.h5ad) ]
+  spatial_ct = TANGRAM.out.spatial_ct // channel: [ val(meta), path(spatial_with_tangram_celltypes.h5ad) ]
   versions   = ch_versions // channel: versions
 }
