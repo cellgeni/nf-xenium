@@ -17,10 +17,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import sys
 import traceback
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import dict, tuple
 
 import numpy as np
 import pandas as pd
@@ -30,10 +31,22 @@ import scanpy as sc
 
 
 def parse_args():
-    ap = argparse.ArgumentParser(description="Convert Xenium bundle directory to AnnData .h5ad")
-    ap.add_argument("--bundle", required=True, type=str, help="Path to Xenium bundle/output directory")
+    ap = argparse.ArgumentParser(
+        description="Convert Xenium bundle directory to AnnData .h5ad"
+    )
+    ap.add_argument(
+        "--bundle",
+        required=True,
+        type=str,
+        help="Path to Xenium bundle/output directory",
+    )
     ap.add_argument("--out", required=True, type=str, help="Output .h5ad path")
-    ap.add_argument("--sample_id", default=None, type=str, help="Sample ID (defaults to bundle dir name)")
+    ap.add_argument(
+        "--sample_id",
+        default=None,
+        type=str,
+        help="Sample ID (defaults to bundle dir name)",
+    )
     ap.add_argument(
         "--store_transcripts_path",
         action="store_true",
@@ -47,7 +60,7 @@ def parse_args():
     return ap.parse_args()
 
 
-def _pick_existing(bundle: Path, candidates) -> Optional[Path]:
+def _pick_existing(bundle: Path, candidates) -> Path | None:
     for rel in candidates:
         p = bundle / rel
         if p.exists():
@@ -67,7 +80,7 @@ def _sanitize_df_for_h5ad(df: pd.DataFrame) -> pd.DataFrame:
     df.columns = [str(c) for c in df.columns]
     try:
         df.index = df.index.astype(str)
-    except Exception:
+    except (TypeError, ValueError):
         df.index = df.index.map(str)
 
     for col in df.columns:
@@ -127,14 +140,14 @@ def _read_cells_table(cells_path: Path) -> pd.DataFrame:
     return pd.read_csv(str(cells_path), compression="infer")
 
 
-def _read_metrics(metrics_path: Path) -> Dict[str, str]:
+def _read_metrics(metrics_path: Path) -> dict[str, str]:
     try:
         df = pd.read_csv(str(metrics_path))
-    except Exception as e:
+    except (FileNotFoundError, pd.errors.EmptyDataError, pd.errors.ParserError) as e:
         return {"_warning": f"failed to read metrics_summary.csv: {e}"}
 
     cols = [c.lower() for c in df.columns]
-    out: Dict[str, str] = {}
+    out: dict[str, str] = {}
 
     if len(df.columns) >= 2:
         key_col = None
@@ -152,10 +165,13 @@ def _read_metrics(metrics_path: Path) -> Dict[str, str]:
                 out[k] = v
             return out
 
-    return {"_note": "unrecognized metrics_summary.csv format", "preview_rows": df.head(20).to_json()}
+    return {
+        "_note": "unrecognized metrics_summary.csv format",
+        "preview_rows": df.head(20).to_json(),
+    }
 
 
-def _read_gene_panel(gene_panel_path: Path) -> Dict:
+def _read_gene_panel(gene_panel_path: Path) -> dict:
     try:
         return json.loads(gene_panel_path.read_text(encoding="utf-8"))
     except Exception as e:
@@ -171,13 +187,19 @@ def _load_count_matrix(bundle: Path) -> ad.AnnData:
 
     mtx_dir = _pick_existing(bundle, ["cell_feature_matrix"])
     if mtx_dir and mtx_dir.is_dir():
-        adata = sc.read_10x_mtx(str(mtx_dir), var_names="gene_symbols", make_unique=True)
+        adata = sc.read_10x_mtx(
+            str(mtx_dir), var_names="gene_symbols", make_unique=True
+        )
         return adata
 
-    raise FileNotFoundError(f"Could not find cell_feature_matrix.h5 or cell_feature_matrix/ in bundle: {bundle}")
+    raise FileNotFoundError(
+        f"Could not find cell_feature_matrix.h5 or cell_feature_matrix/ in bundle: {bundle}"
+    )
 
 
-def _infer_spatial_cols(df: pd.DataFrame) -> Tuple[Optional[str], Optional[str], Optional[str]]:
+def _infer_spatial_cols(
+    df: pd.DataFrame,
+) -> tuple[str | None, str | None, str | None]:
     cols = list(df.columns)
     lower = {c.lower(): c for c in cols}
 
@@ -202,7 +224,15 @@ def _best_effort_join_obs(adata: ad.AnnData, cells_df: pd.DataFrame, sample_id: 
 
     colmap = {c.lower(): c for c in df.columns}
     candidates = []
-    for k in ["barcode", "cell_barcode", "cellid", "cell_id", "cell", "cellname", "cell_name"]:
+    for k in [
+        "barcode",
+        "cell_barcode",
+        "cellid",
+        "cell_id",
+        "cell",
+        "cellname",
+        "cell_name",
+    ]:
         if k in colmap:
             candidates.append(colmap[k])
 
@@ -222,7 +252,9 @@ def _best_effort_join_obs(adata: ad.AnnData, cells_df: pd.DataFrame, sample_id: 
             return True
 
         # try "cell_<id>" pattern
-        obs_has_cell_prefix = np.any([s.startswith("cell_") for s in obs_names[: min(1000, len(obs_names))]])
+        obs_has_cell_prefix = np.any(
+            [s.startswith("cell_") for s in obs_names[: min(1000, len(obs_names))]]
+        )
         if obs_has_cell_prefix:
             prefixed = "cell_" + tmp["_join_key"].astype(str)
             if prefixed.isin(obs_names).any():
@@ -233,7 +265,10 @@ def _best_effort_join_obs(adata: ad.AnnData, cells_df: pd.DataFrame, sample_id: 
                     if c in ("_join_key", "_join_key2") or c in adata.obs.columns:
                         continue
                     adata.obs[c] = aligned[c].values
-                adata.uns["xenium_obs_join"] = {"method": "cell_prefix", "key": key_name}
+                adata.uns["xenium_obs_join"] = {
+                    "method": "cell_prefix",
+                    "key": key_name,
+                }
                 return True
 
         return False
@@ -251,16 +286,20 @@ def _best_effort_join_obs(adata: ad.AnnData, cells_df: pd.DataFrame, sample_id: 
     best_overlap = 0
     for c in df.columns:
         try:
-            overlap = df[c].astype(str).isin(obs_names).sum()
-        except Exception:
+            overlap = len(set(df[c]) & set(adata.obs_names))
+        except (TypeError, ValueError) as e:
+            logging.debug(f"Failed to calculate overlap for column {c}: {e}")
             continue
         if overlap > best_overlap:
             best_overlap = overlap
             best_col = c
 
-    if best_col is not None and best_overlap > 0:
-        if attempt_join(df[best_col], best_col):
-            return
+    if (
+        best_col is not None
+        and best_overlap > 0
+        and attempt_join(df[best_col], best_col)
+    ):
+        return
 
     adata.uns["xenium_obs_join"] = {
         "method": "none",
@@ -296,7 +335,8 @@ def _add_spatial(adata: ad.AnnData):
         if "spatial" in adata.uns:
             adata.uns["spatial"]["z_col"] = z
 
-def _gene_panel_summary(gene_panel_path: Path) -> Dict:
+
+def _gene_panel_summary(gene_panel_path: Path) -> dict:
     """
     Extract a small, h5ad-safe summary from gene_panel.json.
     """
@@ -305,9 +345,16 @@ def _gene_panel_summary(gene_panel_path: Path) -> Dict:
     except Exception as e:
         return {"_warning": f"failed to read/parse gene_panel.json: {e}"}
 
-    summary: Dict = {}
+    summary: dict = {}
     # Common fields vary; keep only small scalar-ish values
-    for k in ["name", "panel_name", "panel_version", "version", "organism", "reference_genome"]:
+    for k in [
+        "name",
+        "panel_name",
+        "panel_version",
+        "version",
+        "organism",
+        "reference_genome",
+    ]:
         if k in obj and isinstance(obj[k], (str, int, float, bool)):
             summary[k] = obj[k]
 
@@ -317,10 +364,11 @@ def _gene_panel_summary(gene_panel_path: Path) -> Dict:
         targets = obj.get("payload", {}).get("targets", None)
         if isinstance(targets, list):
             summary["n_targets"] = len(targets)
-    except Exception:
-        pass
+    except Exception as e:
+        logging.warning(f"failed to infer n_targets from gene_panel: {e}")
 
     return summary
+
 
 def main():
     args = parse_args()
@@ -348,9 +396,12 @@ def main():
         # Avoid None values in .uns for compatibility with older anndata readers
         # otherwise anndata_read_h5ad fails afterswards
         sp_cols = {}
-        if xcol is not None: sp_cols["x"] = str(xcol)
-        if ycol is not None: sp_cols["y"] = str(ycol)
-        if zcol is not None: sp_cols["z"] = str(zcol)
+        if xcol is not None:
+            sp_cols["x"] = str(xcol)
+        if ycol is not None:
+            sp_cols["y"] = str(ycol)
+        if zcol is not None:
+            sp_cols["z"] = str(zcol)
         # If still want explicit keys, use empty string instead of None:
         # sp_cols = {"x": xcol or "", "y": ycol or "", "z": zcol or ""}
 
@@ -359,7 +410,10 @@ def main():
     else:
         if args.fail_if_missing_cells_table:
             raise FileNotFoundError(f"Missing cells table in bundle: {bundle}")
-        adata.uns["xenium_obs_join"] = {"method": "skipped", "note": "No cells.parquet/csv found."}
+        adata.uns["xenium_obs_join"] = {
+            "method": "skipped",
+            "note": "No cells.parquet/csv found.",
+        }
 
     gene_panel = _pick_existing(bundle, ["gene_panel.json"])
     if gene_panel:
@@ -382,22 +436,37 @@ def main():
         adata.uns["xenium_bundle"]["transcripts_parquet"] = str(transcripts)
 
     inventory = [
-        "analysis", "aux_outputs", "analysis_summary.html",
-        "cell_boundaries.parquet", "cell_boundaries.csv.gz",
-        "nucleus_boundaries.parquet", "nucleus_boundaries.csv.gz",
-        "morphology.ome.tif", "morphology_focus",
-        "cells.zarr.zip", "analysis.zarr.zip", "cell_feature_matrix.zarr.zip",
+        "analysis",
+        "aux_outputs",
+        "analysis_summary.html",
+        "cell_boundaries.parquet",
+        "cell_boundaries.csv.gz",
+        "nucleus_boundaries.parquet",
+        "nucleus_boundaries.csv.gz",
+        "morphology.ome.tif",
+        "morphology_focus",
+        "cells.zarr.zip",
+        "analysis.zarr.zip",
+        "cell_feature_matrix.zarr.zip",
         "transcripts.zarr.zip",
     ]
-    adata.uns["xenium_bundle"]["present"] = {k: (bundle / k).exists() for k in inventory}
+    adata.uns["xenium_bundle"]["present"] = {
+        k: (bundle / k).exists() for k in inventory
+    }
 
     out.parent.mkdir(parents=True, exist_ok=True)
     safe_write_h5ad(adata, out)
 
     print(f"[xenium_bundle_to_h5ad] Wrote: {out}", file=sys.stderr)
-    print(f"[xenium_bundle_to_h5ad] n_obs={adata.n_obs} n_vars={adata.n_vars}", file=sys.stderr)
+    print(
+        f"[xenium_bundle_to_h5ad] n_obs={adata.n_obs} n_vars={adata.n_vars}",
+        file=sys.stderr,
+    )
     if "spatial" in adata.obsm:
-        print(f"[xenium_bundle_to_h5ad] spatial: shape={adata.obsm['spatial'].shape}", file=sys.stderr)
+        print(
+            f"[xenium_bundle_to_h5ad] spatial: shape={adata.obsm['spatial'].shape}",
+            file=sys.stderr,
+        )
 
 
 if __name__ == "__main__":
