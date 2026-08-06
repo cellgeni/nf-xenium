@@ -10,7 +10,7 @@ process SPATIAL_SCRAFTPALOM {
     tuple val(meta), path(ref), path(moving)
 
     output:
-    tuple val(meta), path("${prefix}.ome.tif"), emit: aligned_moving_image
+    tuple val(meta), path("${output_img_name}"), emit: aligned_moving_image
     path "versions.yml", emit: versions
 
     when:
@@ -18,13 +18,13 @@ process SPATIAL_SCRAFTPALOM {
 
     script:
     def args = task.ext.args ?: ''
-    prefix = task.ext.prefix ?: "${meta.id}"
+    output_img_name = "aligned_" + moving.baseName.replaceFirst(/\.ome\.tif$/, '') + ".ome.tif"
     """
     scraft registration palom \\
         ${ref} ${moving} \\
         ${args} \\
 
-    mv palom_aligned.ome.tif "${prefix}.ome.tif"
+    mv palom_aligned.ome.tif "${output_img_name}"
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
@@ -34,7 +34,7 @@ process SPATIAL_SCRAFTPALOM {
 
     stub:
     def args = task.ext.args ?: ''
-    prefix = task.ext.prefix ?: "${meta.id}"
+    def prefix = task.ext.prefix ?: "${meta.id}"
     """
     echo ${args}
     

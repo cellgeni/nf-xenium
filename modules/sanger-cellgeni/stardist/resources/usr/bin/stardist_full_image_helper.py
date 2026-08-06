@@ -4,6 +4,7 @@
 
 import json
 import logging
+import uuid
 from pathlib import Path
 
 import fire
@@ -11,14 +12,12 @@ import numpy as np
 from csbdeep.utils import normalize
 from shapely.geometry import Polygon, mapping
 from stardist.models import StarDist2D
-import uuid
-
-DETERMINISTIC_FEATURE_NAMESPACE = uuid.UUID("df0c588a-4c4b-5f72-80be-f39cc4d4ba6e")
 
 
 logging.basicConfig(level="INFO", format="[%(asctime)s][%(levelname)s] %(message)s")
 
 DEFAULT_MODEL_NAME = "2D_versatile_fluo"
+DETERMINISTIC_FEATURE_NAMESPACE = uuid.UUID("df0c588a-4c4b-5f72-80be-f39cc4d4ba6e")
 
 
 def _select_plane(array: np.ndarray, channel: int, z: int) -> np.ndarray:
@@ -142,10 +141,10 @@ def segment(
                     "properties": None,
                     "geometry": mapping(Polygon(flat_coords)),
                     "cell_id": object_id,
-                    "id": str(uuid.uuid5(
+                    "id": uuid.uuid5(
                         DETERMINISTIC_FEATURE_NAMESPACE,
                         f"{object_id}:{flat_coords}",
-                    )),
+                    ),
                 }
             )
     else:
