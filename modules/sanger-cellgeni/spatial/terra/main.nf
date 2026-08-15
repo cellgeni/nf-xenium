@@ -39,6 +39,7 @@ process SPATIAL_TERRA {
 
     stub:
     def args = task.ext.args ?: ''
+    baseName = anndata.baseName
     out_folder = "${anndata.baseName}"
     """
     echo ${args}
