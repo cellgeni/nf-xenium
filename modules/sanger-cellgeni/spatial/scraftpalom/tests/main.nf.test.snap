@@ -40,7 +40,7 @@
                         {
                             "id": "test"
                         },
-                        "test.ome.tif:md5,c2b985b9ca930862537b3071a192bd51"
+                        "palom_aligned.ome.tif:md5,c2b985b9ca930862537b3071a192bd51"
                     ]
                 ],
                 "1": [
@@ -51,7 +51,7 @@
                         {
                             "id": "test"
                         },
-                        "test.ome.tif:md5,c2b985b9ca930862537b3071a192bd51"
+                        "palom_aligned.ome.tif:md5,c2b985b9ca930862537b3071a192bd51"
                     ]
                 ],
                 "versions": [

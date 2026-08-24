@@ -50,7 +50,7 @@ process SPATIAL_TERRA {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        spatial: "stub"
+        spatial: \$(run_terra.py --version)
     END_VERSIONS
     """
 }

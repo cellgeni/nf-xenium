@@ -1,7 +1,7 @@
 ---
 name: "imaging_cellpose"
 description: |
-    "A wrapper of Cellpose: a generalist algorithm for cellular segmentation"
+    A wrapper of Cellpose: a generalist algorithm for cellular segmentation
 keywords:
     - segmentation
     - imaging

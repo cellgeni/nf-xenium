@@ -7,124 +7,172 @@
         "sanger-cellgeni": {
           "imaging/cellpose": {
             "branch": "develop",
-            "git_sha": "2c599c65694c9ecf4b423e59d8da507cd4a4646d",
-            "installed_by": ["tiled_segmentation"]
+            "git_sha": "63393c7696729b85d7003003119711b222da70f9",
+            "installed_by": [
+              "tiled_segmentation"
+            ]
           },
           "imaging/deepcell": {
             "branch": "develop",
-            "git_sha": "45c25ab87fd5a3d2243b20a1e06fc34835c74a59",
-            "installed_by": ["tiled_segmentation"]
+            "git_sha": "7d85aad8ed4d9463e079644c9accbdc429bf86d6",
+            "installed_by": [
+              "tiled_segmentation"
+            ]
           },
           "imaging/generatetiles": {
             "branch": "develop",
-            "git_sha": "786a78363e8e46721bc9a4a95111a83e5c3fec3c",
-            "installed_by": ["tiled_segmentation"]
+            "git_sha": "7d85aad8ed4d9463e079644c9accbdc429bf86d6",
+            "installed_by": [
+              "tiled_segmentation"
+            ]
           },
           "imaging/instanseg": {
             "branch": "develop",
-            "git_sha": "45c25ab87fd5a3d2243b20a1e06fc34835c74a59",
-            "installed_by": ["tiled_segmentation"]
+            "git_sha": "7d85aad8ed4d9463e079644c9accbdc429bf86d6",
+            "installed_by": [
+              "tiled_segmentation"
+            ]
           },
           "imaging/mergeoutlines": {
             "branch": "develop",
-            "git_sha": "87187ee59e0d2cbb790bc1c46b28e79950aad43e",
-            "installed_by": ["tiled_segmentation"]
+            "git_sha": "7d85aad8ed4d9463e079644c9accbdc429bf86d6",
+            "installed_by": [
+              "tiled_segmentation"
+            ]
           },
           "imaging/stardist": {
             "branch": "develop",
-            "git_sha": "45c25ab87fd5a3d2243b20a1e06fc34835c74a59",
-            "installed_by": ["tiled_segmentation"]
+            "git_sha": "7d85aad8ed4d9463e079644c9accbdc429bf86d6",
+            "installed_by": [
+              "tiled_segmentation"
+            ]
           },
           "nichecompass/preprocess": {
             "branch": "develop",
-            "git_sha": "ad770b10996910f52b43ff6691a0336373d1115b",
-            "installed_by": ["nichecompass"]
+            "git_sha": "342b73bc09956658ac44f785e39a77b8df3efe11",
+            "installed_by": [
+              "nichecompass"
+            ]
           },
           "nichecompass/train": {
             "branch": "develop",
-            "git_sha": "420b9c4c42079aa50ba2aec11ccb73cb5b71a889",
-            "installed_by": ["nichecompass"]
+            "git_sha": "342b73bc09956658ac44f785e39a77b8df3efe11",
+            "installed_by": [
+              "nichecompass"
+            ]
           },
           "rasterio/rasterize": {
             "branch": "develop",
             "git_sha": "602023defe5f9bbff566079fcd520b988a845419",
-            "installed_by": ["modules"]
+            "installed_by": [
+              "modules"
+            ]
           },
           "scraft/splith5ad": {
             "branch": "develop",
-            "git_sha": "1c00ed9bce2d92ba6e191454b444c01c5371480b",
-            "installed_by": ["nichecompass"]
+            "git_sha": "7d85aad8ed4d9463e079644c9accbdc429bf86d6",
+            "installed_by": [
+              "nichecompass"
+            ]
           },
           "segger/export": {
             "branch": "develop",
             "git_sha": "494250e96fd53d005e714395885e2ae745c46095",
-            "installed_by": ["segger_predict"]
+            "installed_by": [
+              "segger_predict"
+            ]
           },
           "segger/exportgeojson": {
             "branch": "develop",
-            "git_sha": "882b6ad3c32e0085f8ca40c048d42ec096f3f12c",
-            "installed_by": ["segger_predict"]
+            "git_sha": "7d85aad8ed4d9463e079644c9accbdc429bf86d6",
+            "installed_by": [
+              "segger_predict"
+            ]
           },
           "segger/segment": {
             "branch": "develop",
             "git_sha": "494250e96fd53d005e714395885e2ae745c46095",
-            "installed_by": ["segger_predict"]
+            "installed_by": [
+              "segger_predict"
+            ]
           },
           "segger/xeniumbundle": {
             "branch": "develop",
             "git_sha": "032effa308052afd904a20befe17408f32f6d0c6",
-            "installed_by": ["segger_predict"]
+            "installed_by": [
+              "segger_predict"
+            ]
           },
           "segtraq/qc": {
             "branch": "develop",
-            "git_sha": "2c3a07ef8200a3e9a23cb001bc581182b7672770",
-            "installed_by": ["segtraq_qc"]
+            "git_sha": "82b79854f415cca302af34fd470853d1ccef878e",
+            "installed_by": [
+              "segtraq_qc"
+            ]
           },
           "spatial/concath5ads": {
             "branch": "develop",
-            "git_sha": "7195bcb46831015552e7d68dbf310761241889af",
-            "installed_by": ["terra"]
+            "git_sha": "7d85aad8ed4d9463e079644c9accbdc429bf86d6",
+            "installed_by": [
+              "terra"
+            ]
           },
           "spatial/dot": {
             "branch": "develop",
-            "git_sha": "b751ac83f8b1922bfbfd053be06b7b76f9fd58b1",
-            "installed_by": ["modules"]
+            "git_sha": "7d85aad8ed4d9463e079644c9accbdc429bf86d6",
+            "installed_by": [
+              "modules"
+            ]
           },
           "spatial/nichecompassanalysis": {
             "branch": "develop",
-            "git_sha": "8b5440715eefcf3e5ac94820bce37440bd37159c",
-            "installed_by": ["nichecompass"]
+            "git_sha": "342b73bc09956658ac44f785e39a77b8df3efe11",
+            "installed_by": [
+              "nichecompass"
+            ]
           },
           "spatial/nichecompasstraining": {
             "branch": "develop",
-            "git_sha": "fdb6a822689717e28fb83dcbe0e8b3e3ad1692fe",
-            "installed_by": ["nichecompass"],
+            "git_sha": "342b73bc09956658ac44f785e39a77b8df3efe11",
+            "installed_by": [
+              "nichecompass"
+            ],
             "patch": "modules/sanger-cellgeni/spatial/nichecompasstraining/spatial-nichecompasstraining.diff"
           },
           "spatial/scraftpalom": {
             "branch": "develop",
-            "git_sha": "45c25ab87fd5a3d2243b20a1e06fc34835c74a59",
-            "installed_by": ["modules"]
+            "git_sha": "7d85aad8ed4d9463e079644c9accbdc429bf86d6",
+            "installed_by": [
+              "modules"
+            ]
           },
           "spatial/terra": {
             "branch": "develop",
-            "git_sha": "45c25ab87fd5a3d2243b20a1e06fc34835c74a59",
-            "installed_by": ["terra"]
+            "git_sha": "342b73bc09956658ac44f785e39a77b8df3efe11",
+            "installed_by": [
+              "terra"
+            ]
           },
           "spatialdata/export": {
             "branch": "develop",
-            "git_sha": "7132fc9ec576aebbfaf76cc94e2c2678d222a9fa",
-            "installed_by": ["modules"]
+            "git_sha": "7d85aad8ed4d9463e079644c9accbdc429bf86d6",
+            "installed_by": [
+              "modules"
+            ]
           },
           "stardist": {
             "branch": "develop",
             "git_sha": "f527ad5b226c64005b623a33170eaa467f8326ce",
-            "installed_by": ["modules"]
+            "installed_by": [
+              "modules"
+            ]
           },
           "tangram": {
             "branch": "develop",
             "git_sha": "b0e71654fb93be1e4fd57cdb3e589c8aa9c4e88e",
-            "installed_by": ["modules"]
+            "installed_by": [
+              "modules"
+            ]
           }
         }
       },
@@ -132,28 +180,38 @@
         "sanger-cellgeni": {
           "nichecompass": {
             "branch": "develop",
-            "git_sha": "d61da2e0330f2194d4323f4ff8314bccf1358f57",
-            "installed_by": ["subworkflows"]
+            "git_sha": "82b79854f415cca302af34fd470853d1ccef878e",
+            "installed_by": [
+              "subworkflows"
+            ]
           },
           "segger_predict": {
             "branch": "develop",
-            "git_sha": "d61da2e0330f2194d4323f4ff8314bccf1358f57",
-            "installed_by": ["subworkflows"]
+            "git_sha": "c583bb87c3e105e6a85d91bf2ed0016823a79c84",
+            "installed_by": [
+              "subworkflows"
+            ]
           },
           "segtraq_qc": {
             "branch": "develop",
             "git_sha": "dd99465d3493995dd71b81b54a3361b6baaca876",
-            "installed_by": ["subworkflows"]
+            "installed_by": [
+              "subworkflows"
+            ]
           },
           "terra": {
             "branch": "develop",
-            "git_sha": "362d941052ce681feadd891da300ada01b03a1cf",
-            "installed_by": ["subworkflows"]
+            "git_sha": "c583bb87c3e105e6a85d91bf2ed0016823a79c84",
+            "installed_by": [
+              "subworkflows"
+            ]
           },
           "tiled_segmentation": {
             "branch": "develop",
-            "git_sha": "362d941052ce681feadd891da300ada01b03a1cf",
-            "installed_by": ["subworkflows"]
+            "git_sha": "c583bb87c3e105e6a85d91bf2ed0016823a79c84",
+            "installed_by": [
+              "subworkflows"
+            ]
           }
         }
       }
@@ -164,24 +222,33 @@
           "multiqc": {
             "branch": "master",
             "git_sha": "008f9d3e61209bf995edac3ba531f54e269e1215",
-            "installed_by": ["modules"]
+            "installed_by": [
+              "modules"
+            ],
+            "patch": "modules/nf-core/multiqc/multiqc.diff"
           },
           "proseg/proseg": {
             "branch": "master",
             "git_sha": "e753770db613ce014b3c4bc94f6cba443427b726",
-            "installed_by": ["modules"],
+            "installed_by": [
+              "modules"
+            ],
             "patch": "modules/nf-core/proseg/proseg/proseg-proseg.diff"
           },
           "proseg/proseg_to_baysor": {
             "branch": "master",
             "git_sha": "e753770db613ce014b3c4bc94f6cba443427b726",
-            "installed_by": ["modules"],
+            "installed_by": [
+              "modules"
+            ],
             "patch": "modules/nf-core/proseg/proseg_to_baysor/proseg-proseg_to_baysor.diff"
           },
           "xeniumranger/import-segmentation": {
             "branch": "master",
             "git_sha": "21e4662ae927fdbc5fc04eec9bde38b0689d4954",
-            "installed_by": ["modules"],
+            "installed_by": [
+              "modules"
+            ],
             "patch": "modules/nf-core/xeniumranger/import-segmentation/xeniumranger-import-segmentation.diff"
           }
         }
