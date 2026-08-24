@@ -226,6 +226,22 @@ workflow {
         log.info("Skipping MultiQC after resegmentation because --run_multiqc is false.")
     }
 
+    if (params.ref_h5ad) {
+        def allowed_save_formats = ['h5ad', 'spatialdata', 'both']
+        if (!allowed_save_formats.contains(params.save_format ?: 'h5ad')) {
+            error("Invalid --save_format='${params.save_format}'. Use: ${allowed_save_formats.join(', ')}")
+        }
+        log.info("Running Tangram right after resegmentation because --ref_h5ad is provided.")
+        def ref_file = file(params.ref_h5ad, checkIfExists: true)
+        def ch_tangram_bundles = ch_resegmented_bundles.map { meta, bundle ->
+            tuple(meta + [bundle_abs_path: bundle.toString()], bundle)
+        }
+        TANGRAM_RUN(ch_tangram_bundles, ref_file)
+    }
+    else {
+        log.info("Skipping Tangram after resegmentation because --ref_h5ad is not provided.")
+    }
+
     if (run_terra || export_spatialdata || run_nichecompass) {
         def ch_resegmented_bundles_to_h5ad = ch_resegmented_bundles.map { meta, bundle -> tuple(meta, bundle, export_spatialdata) }
         SPATIALDATA_XENIUMBUNDLE(ch_resegmented_bundles_to_h5ad)

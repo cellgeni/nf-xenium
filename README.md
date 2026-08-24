@@ -94,11 +94,12 @@ The default entry point is `main.nf`. It:
 4. Imports segmentation results into each Xenium bundle with
    `XENIUMRANGER_IMPORT_SEGMENTATION`.
 5. Optionally runs QC.
-6. Converts resegmented bundles to `.h5ad` with spatialdata-io when TERRA,
+6. Runs Tangram on each resegmented bundle when `--ref_h5ad` is set.
+7. Converts resegmented bundles to `.h5ad` with spatialdata-io when TERRA,
    NicheCompass, or `--export_spatialdata true` needs it. It can also write a
    SpatialData `.zarr` with `--export_spatialdata true`.
-7. Runs TERRA when `--run_terra true` is set.
-8. Runs NicheCompass when `--run_nichecompass true` is set.
+8. Runs TERRA when `--run_terra true` is set.
+9. Runs NicheCompass when `--run_nichecompass true` is set.
 
 TERRA support is currently work in progress and only expected to run on Sanger
 FARM with the `sanger,singularity` profile.
@@ -149,6 +150,7 @@ nextflow run main.nf \
 | `--export_spatialdata`           | `false`                                          | Export SpatialData after Xenium Ranger import.                                                                                                                                                            |
 | `--run_nichecompass`             | `false`                                          | Run NicheCompass on the exported h5ad files. Requires `--cell_type_key`, `--sample_key`, `--counts_key`, and `--spatial_key`.                                                                             |
 | `--units`                        | inferred                                         | Units passed to Xenium Ranger import segmentation. Override only when all imported segmentation files use the same explicit unit.                                                                         |
+| `--ref_h5ad`                     | unset                                            | Reference scRNA-seq h5ad. When set, Tangram runs on each resegmented bundle right after Xenium Ranger import. See `--save_format`, `--add_imputed_genes`, and `--add_celltypes` to control its output.    |
 
 ## Additional Entry Points
 
