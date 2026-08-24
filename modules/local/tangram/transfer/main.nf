@@ -4,7 +4,7 @@ process TANGRAM_TRANSFER {
 
     container params.cont_tangram
 
-    publishDir "${params.outdir}/tangram", mode: 'copy'
+    publishDir "${params.out_dir}/tangram", mode: 'copy'
 
     input:
     tuple val(meta), path(sc_data), path(sp_data), path(markers)

@@ -267,7 +267,7 @@ workflow RUN_INTEGRATE_ANALYSIS_OMERO {
     // --omero_image_id (optional)
     // --analysis_files (optional, csv/h5ad; comma-separated or repeated)
     // --output_type (h5ad|spatialdata)
-    // --outdir (results)
+    // --out_dir (results)
 
     INTEGRATE_ANALYSIS_OMERO()
 }

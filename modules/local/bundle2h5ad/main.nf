@@ -1,7 +1,7 @@
 process XENIUM_BUNDLE_TO_H5AD {
   tag "${meta.id ?: bundle_dir.getBaseName()}"
 
-  publishDir "${params.outdir ?: 'results'}", mode: 'copy', pattern: "*.h5ad"
+  publishDir "${params.out_dir ?: 'results'}", mode: 'copy', pattern: "*.h5ad"
 
   input:
   tuple val(meta), path(bundle_dir)
