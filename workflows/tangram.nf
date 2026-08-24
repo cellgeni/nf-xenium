@@ -1,5 +1,4 @@
 include { XENIUM_BUNDLE_TO_H5AD      } from '../modules/local/bundle2h5ad/main.nf'
-// include { TANGRAM_TRANSFER as TANGRAM_MODULE } from '../modules/local/tangram/transfer/main.nf'
 include { TANGRAM                    } from '../modules/sanger-cellgeni/tangram/main'
 include { XENIUM_INTEGRATE_WITH_TYPE } from '../modules/local/integrate_analysis/main.nf'
 
