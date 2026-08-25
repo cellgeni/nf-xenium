@@ -4,8 +4,7 @@ include { XENIUM_INTEGRATE_WITH_TYPE } from '../modules/local/integrate_analysis
 
 workflow TANGRAM_RUN {
   take:
-  ch_bundles // channel: [ val(meta), path(bundle_dir) ]  — meta must carry bundle_abs_path key
-  ref_h5ad // val: Path to reference h5ad file
+  ch_bundles // channel: [ val(meta), path(bundle_dir) ]  — meta must carry bundle_abs_path and ref_h5ad keys
 
   main:
   def ch_versions = channel.empty()
@@ -19,7 +18,7 @@ workflow TANGRAM_RUN {
   XENIUM_BUNDLE_TO_H5AD.out.h5ad
     .combine(ch_markers)
     .map { meta, sp_h5ad, markers_file ->
-      tuple(meta, ref_h5ad, sp_h5ad, markers_file)
+      tuple(meta, file(meta.ref_h5ad, checkIfExists: true), sp_h5ad, markers_file)
     }
     .set { ch_tangram_in }
 

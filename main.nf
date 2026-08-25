@@ -226,21 +226,23 @@ workflow {
         log.info("Skipping MultiQC after resegmentation because --run_multiqc is false.")
     }
 
-    if (params.ref_h5ad) {
-        def allowed_save_formats = ['h5ad', 'spatialdata', 'both']
-        if (!allowed_save_formats.contains(params.save_format ?: 'h5ad')) {
-            error("Invalid --save_format='${params.save_format}'. Use: ${allowed_save_formats.join(', ')}")
-        }
-        log.info("Running Tangram right after resegmentation because --ref_h5ad is provided.")
-        def ref_file = file(params.ref_h5ad, checkIfExists: true)
-        def ch_tangram_bundles = ch_resegmented_bundles.map { meta, bundle ->
-            tuple(meta + [bundle_abs_path: bundle.toString()], bundle)
-        }
-        TANGRAM_RUN(ch_tangram_bundles, ref_file)
+    def allowed_save_formats = ['h5ad', 'spatialdata', 'both']
+    if (!allowed_save_formats.contains(params.save_format ?: 'h5ad')) {
+        error("Invalid --save_format='${params.save_format}'. Use: ${allowed_save_formats.join(', ')}")
     }
-    else {
-        log.info("Skipping Tangram after resegmentation because --ref_h5ad is not provided.")
+    def ch_tangram_branches = ch_resegmented_bundles
+        .map { meta, bundle -> tuple(meta + [bundle_abs_path: bundle.toString()], bundle) }
+        .branch { meta, _bundle ->
+            with_ref: meta.ref_h5ad
+            without_ref: true
+        }
+    ch_tangram_branches.without_ref.subscribe { meta, _bundle ->
+        log.info("Skipping Tangram for sample '${meta.id}': no --ref_h5ad was provided globally or in the samplesheet's ref_h5ad column.")
     }
+    def ch_tangram_bundles = ch_tangram_branches.with_ref.map { meta, bundle ->
+        tuple(meta + [ref_h5ad: file(meta.ref_h5ad, checkIfExists: true).toString()], bundle)
+    }
+    TANGRAM_RUN(ch_tangram_bundles)
 
     if (run_terra || export_spatialdata || run_nichecompass) {
         def ch_resegmented_bundles_to_h5ad = ch_resegmented_bundles.map { meta, bundle -> tuple(meta, bundle, export_spatialdata) }
@@ -306,10 +308,10 @@ workflow RUN_TANGRAM {
     def ch_bundles = channel.fromPath(params.bundle, type: 'dir')
         .map { dir ->
             def abs_path = dir.toAbsolutePath()
-            tuple([id: dir.getBaseName(), bundle_abs_path: abs_path.toString()], dir)
+            tuple([id: dir.getBaseName(), bundle_abs_path: abs_path.toString(), ref_h5ad: ref_file.toString()], dir)
         }
 
-    TANGRAM_RUN(ch_bundles, ref_file)
+    TANGRAM_RUN(ch_bundles)
 }
 
 workflow RUN_PALOM {
