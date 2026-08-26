@@ -5,6 +5,7 @@ include { SPATIAL_SCRAFTPALOM                     } from './modules/sanger-cellg
 include { INTEGRATE_ANALYSIS_OMERO                } from './workflows/main.nf'
 include { SEGGER_PREDICT                          } from './subworkflows/sanger-cellgeni/segger_predict/main'
 include { TANGRAM_RUN                             } from './workflows/tangram.nf'
+include { DOTPY_RUN                               } from './workflows/dotpy.nf'
 include { XENIUMRANGER_IMPORT_SEGMENTATION        } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
 include { GEOJSON_PIXELSTOMICRONS                 } from './modules/local/geojson/pixelstomicrons/main.nf'
 include { SPATIALDATA_XENIUMBUNDLE                } from './modules/local/spatialdata/xeniumbundle/main.nf'
@@ -26,6 +27,12 @@ workflow {
     def run_qc = params.run_qc instanceof Boolean
         ? params.run_qc
         : params.run_qc.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+    def run_tangram = params.run_tangram instanceof Boolean
+        ? params.run_tangram
+        : params.run_tangram.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+    def run_dotpy = params.run_dotpy instanceof Boolean
+        ? params.run_dotpy
+        : params.run_dotpy.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
     def run_multiqc = (params.run_multiqc instanceof Boolean
         ? params.run_multiqc
         : params.run_multiqc.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]) || run_qc
@@ -112,14 +119,14 @@ workflow {
     def pixel_based_nuclei_segmentation_methods = ["cellpose", "stardist", "instanseg"]
 
     if (segtraq_metrics) {
-        log.info("Running SegTraq QC before resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
+        log.info("Will run SegTraq QC before resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
         SEGTRAQ_QC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label, segtraq_metrics.join(','))
     }
     else {
         log.info("Skipping SegTraq QC before resegmentation because --segtraq_metrics is empty.")
     }
     if (run_multiqc) {
-        log.info("Running MultiQC before resegmentation.")
+        log.info("Will run MultiQC before resegmentation.")
         MULTIQC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label)
     }
     else {
@@ -212,44 +219,62 @@ workflow {
     def ch_resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
 
     if (segtraq_metrics) {
-        log.info("Running SegTraq QC after resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
+        log.info("Will run SegTraq QC after resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
         SEGTRAQ_QC_AFTER_RESEG(ch_resegmented_bundles, segtraq_metrics.join(','))
     }
     else {
         log.info("Skipping SegTraq QC after resegmentation because --segtraq_metrics is empty.")
     }
     if (run_multiqc) {
-        log.info("Running MultiQC after resegmentation.")
+        log.info("Will run MultiQC after resegmentation.")
         MULTIQC_AFTER_RESEG(ch_resegmented_bundles)
     }
     else {
         log.info("Skipping MultiQC after resegmentation because --run_multiqc is false.")
     }
 
-    def allowed_save_formats = ['h5ad', 'spatialdata', 'both']
-    if (!allowed_save_formats.contains(params.save_format ?: 'h5ad')) {
-        error("Invalid --save_format='${params.save_format}'. Use: ${allowed_save_formats.join(', ')}")
-    }
-    def ch_tangram_branches = ch_resegmented_bundles
-        .map { meta, bundle -> tuple(meta + [bundle_abs_path: bundle.toString()], bundle) }
-        .branch { meta, _bundle ->
-            with_ref: meta.ref_h5ad
-            without_ref: true
+    if (run_tangram || run_dotpy) {
+        def allowed_save_formats = ['h5ad', 'spatialdata', 'both']
+        if (run_tangram && !allowed_save_formats.contains(params.save_format ?: 'h5ad')) {
+            error("Invalid --save_format='${params.save_format}'. Use: ${allowed_save_formats.join(', ')}")
         }
-    ch_tangram_branches.without_ref.subscribe { meta, _bundle ->
-        log.info("Skipping Tangram for sample '${meta.id}': no --ref_h5ad was provided globally or in the samplesheet's ref_h5ad column.")
+        def ch_ref_branches = ch_resegmented_bundles
+            .map { meta, bundle -> tuple(meta + [bundle_abs_path: bundle.toString()], bundle) }
+            .branch { meta, _bundle ->
+                with_ref: meta.ref_h5ad
+                without_ref: true
+            }
+        ch_ref_branches.without_ref.subscribe { meta, _bundle ->
+            log.info("Skipping Tangram/DOTPY for sample '${meta.id}': no --ref_h5ad was provided globally or in the samplesheet's ref_h5ad column.")
+        }
+        def ch_ref_bundles = ch_ref_branches.with_ref.map { meta, bundle ->
+            tuple(meta + [ref_h5ad: file(meta.ref_h5ad, checkIfExists: true).toString()], bundle)
+        }
+        if (run_tangram) {
+            log.info("Will run Tangram because --run_tangram is true.")
+            TANGRAM_RUN(ch_ref_bundles)
+        }
+        else {
+            log.info("Skipping Tangram because --run_tangram is false.")
+        }
+        if (run_dotpy) {
+            log.info("Will run DOTPY because --run_dotpy is true.")
+            DOTPY_RUN(ch_ref_bundles)
+        }
+        else {
+            log.info("Skipping DOTPY because --run_dotpy is false.")
+        }
     }
-    def ch_tangram_bundles = ch_tangram_branches.with_ref.map { meta, bundle ->
-        tuple(meta + [ref_h5ad: file(meta.ref_h5ad, checkIfExists: true).toString()], bundle)
+    else {
+        log.info("Skipping Tangram and DOTPY because --run_tangram and --run_dotpy are both false.")
     }
-    TANGRAM_RUN(ch_tangram_bundles)
 
     if (run_terra || export_spatialdata || run_nichecompass) {
         def ch_resegmented_bundles_to_h5ad = ch_resegmented_bundles.map { meta, bundle -> tuple(meta, bundle, export_spatialdata) }
         SPATIALDATA_XENIUMBUNDLE(ch_resegmented_bundles_to_h5ad)
         def ch_exported_h5ad = SPATIALDATA_XENIUMBUNDLE.out.h5ad
         if (run_terra) {
-            log.info("Running TERRA because --run_terra is true.")
+            log.info("Will run TERRA because --run_terra is true.")
             SPATIAL_TERRA(ch_exported_h5ad)
         }
         else {
