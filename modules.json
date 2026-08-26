@@ -5,6 +5,11 @@
     "https://github.com/cellgeni/nf-modules.git": {
       "modules": {
         "sanger-cellgeni": {
+          "dotpy": {
+            "branch": "develop",
+            "git_sha": "de87993b45aacb3eda084d149c414bcc8878c60f",
+            "installed_by": ["modules"]
+          },
           "imaging/cellpose": {
             "branch": "develop",
             "git_sha": "63393c7696729b85d7003003119711b222da70f9",
@@ -84,11 +89,6 @@
             "branch": "develop",
             "git_sha": "7d85aad8ed4d9463e079644c9accbdc429bf86d6",
             "installed_by": ["terra"]
-          },
-          "spatial/dot": {
-            "branch": "develop",
-            "git_sha": "7d85aad8ed4d9463e079644c9accbdc429bf86d6",
-            "installed_by": ["modules"]
           },
           "spatial/nichecompassanalysis": {
             "branch": "develop",
