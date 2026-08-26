@@ -23,8 +23,8 @@ For batch runs, `--manifest` must point to a CSV with a `xenium_exp` column
 containing one Xenium output bundle path per row. It may also contain `id`,
 `sample_id`, `HE`, and `ref_h5ad` columns. `HE` is the full path to an H&E
 image. `ref_h5ad` is the path to a per-sample reference scRNA-seq h5ad used
-for Tangram; a row without it falls back to `--ref_h5ad` if that is set,
-otherwise Tangram is skipped for that sample.
+for Tangram and DOTPY; a row without it falls back to `--ref_h5ad` if that is
+set, otherwise Tangram and DOTPY are skipped for that sample.
 
 ```csv
 xenium_exp
@@ -97,14 +97,17 @@ The default entry point is `main.nf`. It:
 4. Imports segmentation results into each Xenium bundle with
    `XENIUMRANGER_IMPORT_SEGMENTATION`.
 5. Optionally runs QC.
-6. Runs Tangram on each resegmented bundle that has a reference h5ad, from
-   either the manifest's `ref_h5ad` column or `--ref_h5ad`. Samples with
-   neither skip Tangram.
-7. Converts resegmented bundles to `.h5ad` with spatialdata-io when TERRA,
+6. When `--run_tangram true` is set, runs Tangram on each resegmented bundle
+   that has a reference h5ad, from either the manifest's `ref_h5ad` column or
+   `--ref_h5ad`. Samples with neither skip Tangram.
+7. When `--run_dotpy true` is set, runs DOTPY on each resegmented bundle that
+   has a reference h5ad, from either the manifest's `ref_h5ad` column or
+   `--ref_h5ad`. Samples with neither skip DOTPY.
+8. Converts resegmented bundles to `.h5ad` with spatialdata-io when TERRA,
    NicheCompass, or `--export_spatialdata true` needs it. It can also write a
    SpatialData `.zarr` with `--export_spatialdata true`.
-8. Runs TERRA when `--run_terra true` is set.
-9. Runs NicheCompass when `--run_nichecompass true` is set.
+9. Runs TERRA when `--run_terra true` is set.
+10. Runs NicheCompass when `--run_nichecompass true` is set.
 
 TERRA support is currently work in progress and only expected to run on Sanger
 FARM with the `sanger,singularity` profile.
@@ -155,7 +158,9 @@ nextflow run main.nf \
 | `--export_spatialdata`           | `false`                                          | Export SpatialData after Xenium Ranger import.                                                                                                                                                            |
 | `--run_nichecompass`             | `false`                                          | Run NicheCompass on the exported h5ad files. Requires `--cell_type_key`, `--sample_key`, `--counts_key`, and `--spatial_key`.                                                                             |
 | `--units`                        | inferred                                         | Units passed to Xenium Ranger import segmentation. Override only when all imported segmentation files use the same explicit unit.                                                                         |
-| `--ref_h5ad`                     | unset                                            | Default reference scRNA-seq h5ad for Tangram, used by any sample that doesn't set its own `ref_h5ad` in the manifest. Tangram runs on each resegmented bundle that ends up with a reference (per-sample or default) right after Xenium Ranger import. See `--save_format`, `--add_imputed_genes`, and `--add_celltypes` to control its output. |
+| `--run_tangram`                  | `false`                                          | Run Tangram on each resegmented bundle that ends up with a reference h5ad (per-sample or `--ref_h5ad`) right after Xenium Ranger import.                                                                  |
+| `--run_dotpy`                    | `false`                                          | Run DOTPY on each resegmented bundle that ends up with a reference h5ad (per-sample or `--ref_h5ad`) right after Xenium Ranger import.                                                                    |
+| `--ref_h5ad`                     | unset                                            | Default reference scRNA-seq h5ad for Tangram and DOTPY, used by any sample that doesn't set its own `ref_h5ad` in the manifest. See `--save_format`, `--add_imputed_genes`, and `--add_celltypes` to control Tangram's output.                            |
 
 ## Additional Entry Points
 
