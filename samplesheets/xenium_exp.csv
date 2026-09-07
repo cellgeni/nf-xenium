@@ -1,3 +1,3 @@
-id,xenium_exp,HE,scRNA
-sample_1,/path/to/xenium/bundle/sample_1,/path/to/HE/sample_1.ndpi,/path/to/scRNA/sample_1
-sample_2,/path/to/xenium/bundle/sample_2,/path/to/HE/sample_2.ndpi,/path/to/scRNA/sample_2
+id,xenium_exp,HE,ref_h5ad
+sample_1,/path/to/xenium/bundle/sample_1,/path/to/HE/sample_1.ndpi,/path/to/reference/sample_1.h5ad
+sample_2,/path/to/xenium/bundle/sample_2,/path/to/HE/sample_2.ndpi,/path/to/reference/sample_2.h5ad

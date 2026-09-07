@@ -153,9 +153,6 @@ workflow INTEGRATE_ANALYSIS_OMERO {
   if (!params.analysis_files && params.analysis) {
     params.analysis_files = params.analysis
   }
-  if (!params.outdir && params.out_dir) {
-    params.outdir = params.out_dir
-  }
 
   def xenium_bundle = file(params.xenium_bundle)
   def sample_name = params.sample_name ?: xenium_bundle.baseName
@@ -178,7 +175,7 @@ workflow INTEGRATE_ANALYSIS_OMERO {
     // 2) run OMERO annotation export against the copied bundle
     def copied_bundle_path = COPY_XENIUM_BUNDLE.out.map { _s, b -> b }.first()
 
-    def omero_out_folder = params.omero_out_folder ?: "${params.outdir ?: 'results'}/omero"
+    def omero_out_folder = params.omero_out_folder ?: "${params.out_dir ?: 'results'}/omero"
     def save_images = params.save_images ?: false
     def save_polygons = params.save_polygons == null ? true : params.save_polygons
     def save_csv = params.save_csv == null ? true : params.save_csv

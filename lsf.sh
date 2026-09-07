@@ -14,7 +14,7 @@ export NXF_OPTS="-Xms4G -Xmx4G -Dnxf.pool.maxThreads=4000"
 export WORKDIR="./nxf-work"
 
 nextflow run cellgeni/nf-xenium -r develop \
-    -profile sanger \
+    -profile sanger,singularity \
     -params-file ./params.yaml \
     -w $WORKDIR \
     -resume

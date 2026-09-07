@@ -4,14 +4,14 @@ include { SPATIAL_TERRA                           } from './modules/sanger-cellg
 include { SPATIAL_SCRAFTPALOM                     } from './modules/sanger-cellgeni/spatial/scraftpalom/main'
 include { INTEGRATE_ANALYSIS_OMERO                } from './workflows/main.nf'
 include { SEGGER_PREDICT                          } from './subworkflows/sanger-cellgeni/segger_predict/main'
-include { TANGRAM                                 } from './workflows/tangram.nf'
+include { TANGRAM_RUN                             } from './workflows/tangram.nf'
+include { DOTPY_RUN                               } from './workflows/dotpy.nf'
 include { XENIUMRANGER_IMPORT_SEGMENTATION        } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
 include { GEOJSON_PIXELSTOMICRONS                 } from './modules/local/geojson/pixelstomicrons/main.nf'
 include { SPATIALDATA_XENIUMBUNDLE                } from './modules/local/spatialdata/xeniumbundle/main.nf'
 include { SEGTRAQ_QC_BEFORE_RESEG ; SEGTRAQ_QC_AFTER_RESEG ; MULTIQC_BEFORE_RESEG ; MULTIQC_AFTER_RESEG } from './workflows/qc.nf'
 include { MIRRORXENIUM                            } from './modules/local/mirrorxenium/main'
 include { XENIUM_BUNDLE_INPUTS                    } from './workflows/xenium_bundle_inputs.nf'
-include { DOTPY_GPU                               } from './modules/local/dotpy/main.nf'
 include { DOTPY                                   } from './modules/local/dotpy/main.nf'
 
 workflow {
@@ -27,6 +27,12 @@ workflow {
     def run_qc = params.run_qc instanceof Boolean
         ? params.run_qc
         : params.run_qc.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+    def run_tangram = params.run_tangram instanceof Boolean
+        ? params.run_tangram
+        : params.run_tangram.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+    def run_dotpy = params.run_dotpy instanceof Boolean
+        ? params.run_dotpy
+        : params.run_dotpy.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
     def run_multiqc = (params.run_multiqc instanceof Boolean
         ? params.run_multiqc
         : params.run_multiqc.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]) || run_qc
@@ -113,14 +119,14 @@ workflow {
     def pixel_based_nuclei_segmentation_methods = ["cellpose", "stardist", "instanseg"]
 
     if (segtraq_metrics) {
-        log.info("Running SegTraq QC before resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
+        log.info("Will run SegTraq QC before resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
         SEGTRAQ_QC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label, segtraq_metrics.join(','))
     }
     else {
         log.info("Skipping SegTraq QC before resegmentation because --segtraq_metrics is empty.")
     }
     if (run_multiqc) {
-        log.info("Running MultiQC before resegmentation.")
+        log.info("Will run MultiQC before resegmentation.")
         MULTIQC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label)
     }
     else {
@@ -213,18 +219,54 @@ workflow {
     def ch_resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
 
     if (segtraq_metrics) {
-        log.info("Running SegTraq QC after resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
+        log.info("Will run SegTraq QC after resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
         SEGTRAQ_QC_AFTER_RESEG(ch_resegmented_bundles, segtraq_metrics.join(','))
     }
     else {
         log.info("Skipping SegTraq QC after resegmentation because --segtraq_metrics is empty.")
     }
     if (run_multiqc) {
-        log.info("Running MultiQC after resegmentation.")
+        log.info("Will run MultiQC after resegmentation.")
         MULTIQC_AFTER_RESEG(ch_resegmented_bundles)
     }
     else {
         log.info("Skipping MultiQC after resegmentation because --run_multiqc is false.")
+    }
+
+    if (run_tangram || run_dotpy) {
+        def allowed_save_formats = ['h5ad', 'spatialdata', 'both']
+        if (run_tangram && !allowed_save_formats.contains(params.save_format ?: 'h5ad')) {
+            error("Invalid --save_format='${params.save_format}'. Use: ${allowed_save_formats.join(', ')}")
+        }
+        def ch_ref_branches = ch_resegmented_bundles
+            .map { meta, bundle -> tuple(meta + [bundle_abs_path: bundle.toString()], bundle) }
+            .branch { meta, _bundle ->
+                with_ref: meta.ref_h5ad
+                without_ref: true
+            }
+        ch_ref_branches.without_ref.subscribe { meta, _bundle ->
+            log.info("Skipping Tangram/DOTPY for sample '${meta.id}': no --ref_h5ad was provided globally or in the samplesheet's ref_h5ad column.")
+        }
+        def ch_ref_bundles = ch_ref_branches.with_ref.map { meta, bundle ->
+            tuple(meta + [ref_h5ad: file(meta.ref_h5ad, checkIfExists: true).toString()], bundle)
+        }
+        if (run_tangram) {
+            log.info("Will run Tangram because --run_tangram is true.")
+            TANGRAM_RUN(ch_ref_bundles)
+        }
+        else {
+            log.info("Skipping Tangram because --run_tangram is false.")
+        }
+        if (run_dotpy) {
+            log.info("Will run DOTPY because --run_dotpy is true.")
+            DOTPY_RUN(ch_ref_bundles)
+        }
+        else {
+            log.info("Skipping DOTPY because --run_dotpy is false.")
+        }
+    }
+    else {
+        log.info("Skipping Tangram and DOTPY because --run_tangram and --run_dotpy are both false.")
     }
 
     if (run_terra || export_spatialdata || run_nichecompass) {
@@ -232,7 +274,7 @@ workflow {
         SPATIALDATA_XENIUMBUNDLE(ch_resegmented_bundles_to_h5ad)
         def ch_exported_h5ad = SPATIALDATA_XENIUMBUNDLE.out.h5ad
         if (run_terra) {
-            log.info("Running TERRA because --run_terra is true.")
+            log.info("Will run TERRA because --run_terra is true.")
             SPATIAL_TERRA(ch_exported_h5ad)
         }
         else {
@@ -268,13 +310,33 @@ workflow RUN_INTEGRATE_ANALYSIS_OMERO {
     // --omero_image_id (optional)
     // --analysis_files (optional, csv/h5ad; comma-separated or repeated)
     // --output_type (h5ad|spatialdata)
-    // --outdir (results)
+    // --out_dir (results)
 
     INTEGRATE_ANALYSIS_OMERO()
 }
 
 workflow RUN_TANGRAM {
-    TANGRAM()
+    if (!params.bundle) {
+        error("Please provide --bundle /path/to/xenium_bundle_dir")
+    }
+    if (!params.ref_h5ad) {
+        error("Please provide --ref_h5ad /path/to/reference.h5ad")
+    }
+
+    def allowed = ['h5ad', 'spatialdata', 'both']
+    if (!allowed.contains(params.save_format ?: 'h5ad')) {
+        error("Invalid --save_format='${params.save_format}'. Use: ${allowed.join(', ')}")
+    }
+
+    def ref_file = file(params.ref_h5ad, checkIfExists: true)
+
+    def ch_bundles = channel.fromPath(params.bundle, type: 'dir')
+        .map { dir ->
+            def abs_path = dir.toAbsolutePath()
+            tuple([id: dir.getBaseName(), bundle_abs_path: abs_path.toString(), ref_h5ad: ref_file.toString()], dir)
+        }
+
+    TANGRAM_RUN(ch_bundles)
 }
 
 workflow RUN_PALOM {
@@ -356,10 +418,5 @@ workflow RUN_DOTPY {
             )
         }
 
-    if (params.dotpy.use_gpu) {
-        DOTPY_GPU(ch_input)
-    }
-    else {
-        DOTPY(ch_input)
-    }
+    DOTPY(ch_input)
 }

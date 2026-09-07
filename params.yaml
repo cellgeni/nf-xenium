@@ -5,9 +5,13 @@ nuclei_segmentation_method: "stardist"
 baysor_prior_method: "cellpose"
 cell_diameters: 30
 default_transcript_file_name: "transcripts.parquet"
-default_image_file_path: "morphology_focus/ch0000_dapi.ome.tif"
+#default_image_file_path: "morphology_focus/ch0000_dapi.ome.tif"
+default_image_file_path: "morphology_focus/morphology_focus_0000.ome.tif"
 #baysor_config: ["baysor_config.toml", "baysor_config.toml"]
 run_qc: false
 #segtraq_metrics: ["baseline", "clustering_stability", "region_similarity", "volume"]
 run_multiqc: false
-mirror: true
+mirror: false
+run_terra: true
+run_dotpy: false
+run_tangram: false
