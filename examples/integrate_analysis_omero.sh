@@ -10,7 +10,7 @@
 #   ANALYSIS  - path to analysis file (h5ad or csv)
 #   OUT_DIR   - path to the output directory
 
-source "$(dirname "$0")/../scripts/common_env.sh"
+# Optional: set any shared Nextflow environment variables here (e.g. NXF_OPTS, NXF_ANSI_LOG).
 
 : "${BUNDLE:?Please set BUNDLE to the original Xenium output bundle}"
 : "${ANALYSIS:?Please set ANALYSIS to the analysis file (h5ad or csv)}"
