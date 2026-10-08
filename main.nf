@@ -199,7 +199,11 @@ workflow {
     else {
         ch_for_xenium_ranger = ch_for_xenium_ranger.map { _sample_id, meta, bundle, seg_file ->
             def cell_units = meta.segmentation_method in micron_based_segmentation_methods ? "microns" : "pixels"
-            tuple(meta, bundle, [], seg_file, cell_units)
+            def bundle_cells_zarr = file("${bundle}/cells.zarr.zip")
+            if (!bundle_cells_zarr.exists()) {
+                log.warn("cells.zarr.zip not found in bundle '${bundle}' for sample '${meta.id}'; running without a nuclei file.")
+            }
+            tuple(meta, bundle, bundle_cells_zarr.exists() ? bundle_cells_zarr : [], seg_file, cell_units)
         }
     }
 
