@@ -21,6 +21,7 @@ workflow DOTPY_RUN {
   ch_versions = ch_versions.mix(DOTPY.out.versions_dotpy.first())
 
   emit:
+  h5ad        = XENIUM_BUNDLE_TO_H5AD.out.h5ad // channel: [ val(meta), path(<sample>.h5ad) ]
   weights     = DOTPY.out.weights // channel: [ val(meta), path(*_weights.csv) ]
   annotations = DOTPY.out.annotations // channel: [ val(meta), path(*_annotations.csv) ]
   versions    = ch_versions // channel: versions

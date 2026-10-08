@@ -8,6 +8,7 @@ workflow TANGRAM_RUN {
 
   main:
   def ch_versions = channel.empty()
+  def ch_integrated = channel.empty()
 
   // 1) Bundle -> h5ad
   XENIUM_BUNDLE_TO_H5AD(ch_bundles)
@@ -46,11 +47,16 @@ workflow TANGRAM_RUN {
       .set { ch_integrate }
 
     XENIUM_INTEGRATE_WITH_TYPE(ch_integrate)
+    ch_integrated = XENIUM_INTEGRATE_WITH_TYPE.out[0].mix(XENIUM_INTEGRATE_WITH_TYPE.out[1])
   }
 
   emit:
   mapped     = TANGRAM.out.mapped // channel: [ val(meta), path(tangram_aligned.h5ad) ]
   geneproj   = TANGRAM.out.geneproj // channel: [ val(meta), path(tangram_gene_proj.h5ad) ]
   spatial_ct = TANGRAM.out.spatial_ct // channel: [ val(meta), path(spatial_with_tangram_celltypes.h5ad) ]
+  figures    = TANGRAM.out.figures // channel: [ val(meta), path(figures/*.png) ]
+  tangram_log = TANGRAM.out.log // channel: [ val(meta), path(tangram.log) ]
+  integrated = ch_integrated // channel: [ val(meta), path(<sample>.h5ad | <sample>.zarr) ]
+  h5ad       = XENIUM_BUNDLE_TO_H5AD.out.h5ad // channel: [ val(meta), path(<sample>.h5ad) ]
   versions   = ch_versions // channel: versions
 }

@@ -14,7 +14,165 @@ include { MIRRORXENIUM                            } from './modules/local/mirror
 include { XENIUM_BUNDLE_INPUTS                    } from './workflows/xenium_bundle_inputs.nf'
 include { DOTPY                                   } from './modules/local/dotpy/main.nf'
 
+// Entry workflow. The default mode runs the full pipeline; the other modes run a single stage
+// (replaces the former `-entry RUN_*` entry points, which are not supported by the strict syntax).
+// All results are published through the `output` block below (see --output-dir / params.out_dir).
 workflow {
+
+    main:
+    def mode = (params.mode ?: 'pipeline').toString().trim().toLowerCase()
+    def valid_modes = ['pipeline', 'terra', 'palom', 'tangram', 'dotpy', 'nichecompass', 'segger_predict', 'integrate_omero']
+    if (!(mode in valid_modes)) {
+        error("Unknown --mode '${mode}'. Please choose one of: ${valid_modes.join(', ')}.")
+    }
+
+    def ch_palom = channel.empty()
+    def ch_segmentation = channel.empty()
+    def ch_proseg_sd_zarr = channel.empty()
+    def ch_nuclei_segmentation = channel.empty()
+    def ch_bundles = channel.empty()
+    def ch_segtraq_before = channel.empty()
+    def ch_multiqc_before = channel.empty()
+    def ch_segtraq_after = channel.empty()
+    def ch_multiqc_after = channel.empty()
+    def ch_tangram = channel.empty()
+    def ch_tangram_integrated = channel.empty()
+    def ch_bundle_h5ad = channel.empty()
+    def ch_dotpy = channel.empty()
+    def ch_terra = channel.empty()
+    def ch_nichecompass = channel.empty()
+    def ch_integrated = channel.empty()
+
+    if (mode == 'pipeline') {
+        XENIUM_PIPELINE()
+        ch_palom = XENIUM_PIPELINE.out.palom
+        ch_segmentation = XENIUM_PIPELINE.out.segmentation
+        ch_proseg_sd_zarr = XENIUM_PIPELINE.out.proseg_sd_zarr
+        ch_nuclei_segmentation = XENIUM_PIPELINE.out.nuclei_segmentation
+        ch_bundles = XENIUM_PIPELINE.out.bundles
+        ch_segtraq_before = XENIUM_PIPELINE.out.segtraq_before
+        ch_multiqc_before = XENIUM_PIPELINE.out.multiqc_before
+        ch_segtraq_after = XENIUM_PIPELINE.out.segtraq_after
+        ch_multiqc_after = XENIUM_PIPELINE.out.multiqc_after
+        ch_tangram = XENIUM_PIPELINE.out.tangram
+        ch_tangram_integrated = XENIUM_PIPELINE.out.tangram_integrated
+        ch_bundle_h5ad = XENIUM_PIPELINE.out.bundle_h5ad
+        ch_dotpy = XENIUM_PIPELINE.out.dotpy
+        ch_terra = XENIUM_PIPELINE.out.terra
+        ch_nichecompass = XENIUM_PIPELINE.out.nichecompass
+    }
+    else if (mode == 'terra') {
+        RUN_TERRA()
+        ch_terra = RUN_TERRA.out.processed_anndata.mix(RUN_TERRA.out.tokenized_data)
+    }
+    else if (mode == 'palom') {
+        RUN_PALOM()
+        ch_palom = RUN_PALOM.out.aligned_moving_image
+    }
+    else if (mode == 'tangram') {
+        RUN_TANGRAM()
+        ch_tangram = RUN_TANGRAM.out.mapped
+            .mix(RUN_TANGRAM.out.geneproj)
+            .mix(RUN_TANGRAM.out.spatial_ct)
+            .mix(RUN_TANGRAM.out.figures)
+            .mix(RUN_TANGRAM.out.tangram_log)
+        ch_tangram_integrated = RUN_TANGRAM.out.integrated
+        ch_bundle_h5ad = RUN_TANGRAM.out.h5ad
+    }
+    else if (mode == 'dotpy') {
+        RUN_DOTPY()
+        ch_dotpy = RUN_DOTPY.out.weights.mix(RUN_DOTPY.out.annotations)
+    }
+    else if (mode == 'nichecompass') {
+        RUN_NICHECOMPASS()
+        ch_nichecompass = RUN_NICHECOMPASS.out.nichecompass_dir.mix(RUN_NICHECOMPASS.out.notebook)
+    }
+    else if (mode == 'segger_predict') {
+        RUN_SEGGER_PREDICT()
+        ch_segmentation = RUN_SEGGER_PREDICT.out.geojson.mix(RUN_SEGGER_PREDICT.out.segmentation).mix(RUN_SEGGER_PREDICT.out.export_dir)
+    }
+    else if (mode == 'integrate_omero') {
+        RUN_INTEGRATE_ANALYSIS_OMERO()
+        ch_integrated = RUN_INTEGRATE_ANALYSIS_OMERO.out.integrated
+    }
+
+    publish:
+    palom               = ch_palom
+    segmentation        = ch_segmentation
+    proseg_sd_zarr      = ch_proseg_sd_zarr
+    nuclei_segmentation = ch_nuclei_segmentation
+    bundles             = ch_bundles
+    segtraq_before      = ch_segtraq_before
+    multiqc_before      = ch_multiqc_before
+    segtraq_after       = ch_segtraq_after
+    multiqc_after       = ch_multiqc_after
+    tangram             = ch_tangram
+    tangram_integrated  = ch_tangram_integrated
+    bundle_h5ad         = ch_bundle_h5ad
+    dotpy               = ch_dotpy
+    terra               = ch_terra
+    nichecompass        = ch_nichecompass
+    integrated          = ch_integrated
+}
+
+output {
+    palom {
+        path { _meta, img -> img >> "registration/palom/" }
+    }
+    segmentation {
+        path { meta, seg -> seg >> "segmentation/${methodSampleDir(meta)}/" }
+    }
+    proseg_sd_zarr {
+        path { meta, zarr -> zarr >> "segmentation/${methodSampleDir(meta)}/" }
+    }
+    nuclei_segmentation {
+        path { meta, seg -> seg >> "segmentation/nuclei_${methodSampleDir(meta)}/" }
+    }
+    bundles {
+        path { row -> row.bundle >> "bundles/${row.sample}/${row.method}" }
+        index {
+            path 'bundles.csv'
+            header true
+        }
+    }
+    segtraq_before {
+        path { meta, f -> f >> "qc/segtraq/before/${sampleOf(meta)}/" }
+    }
+    multiqc_before {
+        path { _meta, f -> f >> "qc/multiqc/before/" }
+    }
+    segtraq_after {
+        path { meta, f -> f >> "qc/segtraq/after/${methodSampleDir(meta)}/" }
+    }
+    multiqc_after {
+        path { meta, f -> f >> "qc/multiqc/after/${meta.segmentation_method}/" }
+    }
+    tangram {
+        path { meta, f -> f >> "downstream/tangram/${methodSampleDir(meta)}/" }
+    }
+    tangram_integrated {
+        path { meta, f -> f >> "downstream/tangram/${methodSampleDir(meta)}/" }
+    }
+    bundle_h5ad {
+        path { meta, f -> f >> "downstream/h5ad/${methodSampleDir(meta)}/" }
+    }
+    dotpy {
+        path { meta, f -> f >> "downstream/dotpy/${methodSampleDir(meta)}/" }
+    }
+    terra {
+        path { meta, f -> f >> "downstream/terra/${methodSampleDir(meta)}/" }
+    }
+    nichecompass {
+        path { meta, f -> f >> "downstream/nichecompass/${methodSampleDir(meta)}/" }
+    }
+    integrated {
+        path { meta, f -> f >> "downstream/integrate/${sampleOf(meta)}/" }
+    }
+}
+
+workflow XENIUM_PIPELINE {
+
+    main:
     def export_spatialdata = params.export_spatialdata instanceof Boolean
         ? params.export_spatialdata
         : params.export_spatialdata.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
@@ -57,6 +215,19 @@ workflow {
         error("SegTraQ metric(s) '${invalid_segtraq_metrics.join(', ')}' not recognised. Please choose one or more of: ${valid_segtraq_metrics.join(', ')}, or 'all'.")
     }
 
+    def ch_palom = channel.empty()
+    def ch_segtraq_before = channel.empty()
+    def ch_multiqc_before = channel.empty()
+    def ch_segtraq_after = channel.empty()
+    def ch_multiqc_after = channel.empty()
+    def ch_tangram = channel.empty()
+    def ch_tangram_integrated = channel.empty()
+    def ch_tangram_h5ad = channel.empty()
+    def ch_dotpy = channel.empty()
+    def ch_dotpy_h5ad = channel.empty()
+    def ch_terra = channel.empty()
+    def ch_nichecompass = channel.empty()
+
     XENIUM_BUNDLE_INPUTS()
     def ch_bundles = XENIUM_BUNDLE_INPUTS.out.bundles
     if (params.mirror) {
@@ -77,6 +248,7 @@ workflow {
             )
         }
     SPATIAL_SCRAFTPALOM(ch_he_images)
+    ch_palom = SPATIAL_SCRAFTPALOM.out.aligned_moving_image
 
     def ch_transcripts = ch_checked_bundles.map { meta, bundle ->
         [
@@ -121,6 +293,13 @@ workflow {
     if (segtraq_metrics) {
         log.info("Will run SegTraq QC before resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
         SEGTRAQ_QC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label, segtraq_metrics.join(','))
+        ch_segtraq_before = channel.empty()
+            .mix(SEGTRAQ_QC_BEFORE_RESEG.out.baseline_obs)
+            .mix(SEGTRAQ_QC_BEFORE_RESEG.out.baseline_summary)
+            .mix(SEGTRAQ_QC_BEFORE_RESEG.out.clustering_obs)
+            .mix(SEGTRAQ_QC_BEFORE_RESEG.out.clustering_metrics)
+            .mix(SEGTRAQ_QC_BEFORE_RESEG.out.region_similarity_obs)
+            .mix(SEGTRAQ_QC_BEFORE_RESEG.out.volume_obs)
     }
     else {
         log.info("Skipping SegTraq QC before resegmentation because --segtraq_metrics is empty.")
@@ -128,6 +307,10 @@ workflow {
     if (run_multiqc) {
         log.info("Will run MultiQC before resegmentation.")
         MULTIQC_BEFORE_RESEG(ch_checked_bundles, segmentation_methods_label)
+        ch_multiqc_before = channel.empty()
+            .mix(MULTIQC_BEFORE_RESEG.out.report)
+            .mix(MULTIQC_BEFORE_RESEG.out.data)
+            .mix(MULTIQC_BEFORE_RESEG.out.plots)
     }
     else {
         log.info("Skipping MultiQC before resegmentation because --run_multiqc is false.")
@@ -225,6 +408,13 @@ workflow {
     if (segtraq_metrics) {
         log.info("Will run SegTraq QC after resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
         SEGTRAQ_QC_AFTER_RESEG(ch_resegmented_bundles, segtraq_metrics.join(','))
+        ch_segtraq_after = channel.empty()
+            .mix(SEGTRAQ_QC_AFTER_RESEG.out.baseline_obs)
+            .mix(SEGTRAQ_QC_AFTER_RESEG.out.baseline_summary)
+            .mix(SEGTRAQ_QC_AFTER_RESEG.out.clustering_obs)
+            .mix(SEGTRAQ_QC_AFTER_RESEG.out.clustering_metrics)
+            .mix(SEGTRAQ_QC_AFTER_RESEG.out.region_similarity_obs)
+            .mix(SEGTRAQ_QC_AFTER_RESEG.out.volume_obs)
     }
     else {
         log.info("Skipping SegTraq QC after resegmentation because --segtraq_metrics is empty.")
@@ -232,6 +422,10 @@ workflow {
     if (run_multiqc) {
         log.info("Will run MultiQC after resegmentation.")
         MULTIQC_AFTER_RESEG(ch_resegmented_bundles)
+        ch_multiqc_after = channel.empty()
+            .mix(MULTIQC_AFTER_RESEG.out.report)
+            .mix(MULTIQC_AFTER_RESEG.out.data)
+            .mix(MULTIQC_AFTER_RESEG.out.plots)
     }
     else {
         log.info("Skipping MultiQC after resegmentation because --run_multiqc is false.")
@@ -257,6 +451,14 @@ workflow {
         if (run_tangram) {
             log.info("Will run Tangram because --run_tangram is true.")
             TANGRAM_RUN(ch_ref_bundles)
+            ch_tangram = channel.empty()
+                .mix(TANGRAM_RUN.out.mapped)
+                .mix(TANGRAM_RUN.out.geneproj)
+                .mix(TANGRAM_RUN.out.spatial_ct)
+                .mix(TANGRAM_RUN.out.figures)
+                .mix(TANGRAM_RUN.out.tangram_log)
+            ch_tangram_integrated = TANGRAM_RUN.out.integrated
+            ch_tangram_h5ad = TANGRAM_RUN.out.h5ad
         }
         else {
             log.info("Skipping Tangram because --run_tangram is false.")
@@ -264,6 +466,8 @@ workflow {
         if (run_dotpy) {
             log.info("Will run DOTPY because --run_dotpy is true.")
             DOTPY_RUN(ch_ref_bundles)
+            ch_dotpy = DOTPY_RUN.out.weights.mix(DOTPY_RUN.out.annotations)
+            ch_dotpy_h5ad = DOTPY_RUN.out.h5ad
         }
         else {
             log.info("Skipping DOTPY because --run_dotpy is false.")
@@ -280,6 +484,7 @@ workflow {
         if (run_terra) {
             log.info("Will run TERRA because --run_terra is true.")
             SPATIAL_TERRA(ch_exported_h5ad)
+            ch_terra = SPATIAL_TERRA.out.processed_anndata.mix(SPATIAL_TERRA.out.tokenized_data)
         }
         else {
             log.info("Skipping TERRA because --run_terra is false.")
@@ -300,14 +505,39 @@ workflow {
                 )
             }
             NICHECOMPASS(ch_nichecompass_input)
+            ch_nichecompass = NICHECOMPASS.out.nichecompass_dir.mix(NICHECOMPASS.out.notebook)
         }
     }
     else {
         log.info("Skipping SPATIALDATA_XENIUMBUNDLE, TERRA, and NICHECOMPASS because --run_terra, --export_spatialdata, and --run_nichecompass are false.")
     }
+
+    // Only one copy of the bundle-derived h5ad is published (Tangram and DOTPY build identical ones)
+    def ch_bundle_h5ad = run_tangram ? ch_tangram_h5ad : ch_dotpy_h5ad
+
+    emit:
+    palom               = ch_palom // channel: [ val(meta), path(aligned_moving_image) ]
+    segmentation        = RESEGMENTATION.out.segmentation_result // channel: [ val(meta), path(geojson) ]
+    proseg_sd_zarr      = RESEGMENTATION.out.proseg_sd_zarr // channel: [ val(meta), path(*-output.zarr) ]
+    nuclei_segmentation = run_nuclei_resegmentation ? NUCLEI_RESEGMENTATION.out.segmentation_result : channel.empty() // channel: [ val(meta), path(geojson) ]
+    bundles             = ch_resegmented_bundles.map { meta, bundle ->
+        [sample: meta.sample_id ?: meta.id, method: meta.segmentation_method, nuclei_method: nuclei_segmentation_method, bundle: bundle]
+    } // channel: [ sample, method, nuclei_method, bundle ]
+    segtraq_before      = ch_segtraq_before // channel: [ val(meta), path ]
+    multiqc_before      = ch_multiqc_before // channel: [ val(meta), path ]
+    segtraq_after       = ch_segtraq_after // channel: [ val(meta), path ]
+    multiqc_after       = ch_multiqc_after // channel: [ val(meta), path ]
+    tangram             = ch_tangram // channel: [ val(meta), path ]
+    tangram_integrated  = ch_tangram_integrated // channel: [ val(meta), path ]
+    bundle_h5ad         = ch_bundle_h5ad // channel: [ val(meta), path(<sample>.h5ad) ]
+    dotpy               = ch_dotpy // channel: [ val(meta), path ]
+    terra               = ch_terra // channel: [ val(meta), path ]
+    nichecompass        = ch_nichecompass // channel: [ val(meta), path ]
 }
 
 workflow RUN_INTEGRATE_ANALYSIS_OMERO {
+
+    main:
     // Uses single-sample params expected by INTEGRATE_ANALYSIS_OMERO:
     // --xenium_bundle (required)
     // --sample_name (optional)
@@ -317,9 +547,14 @@ workflow RUN_INTEGRATE_ANALYSIS_OMERO {
     // --out_dir (results)
 
     INTEGRATE_ANALYSIS_OMERO()
+
+    emit:
+    integrated = INTEGRATE_ANALYSIS_OMERO.out.integrated // channel: [ val(meta), path ]
 }
 
 workflow RUN_TANGRAM {
+
+    main:
     if (!params.bundle) {
         error("Please provide --bundle /path/to/xenium_bundle_dir")
     }
@@ -341,9 +576,20 @@ workflow RUN_TANGRAM {
         }
 
     TANGRAM_RUN(ch_bundles)
+
+    emit:
+    mapped      = TANGRAM_RUN.out.mapped // channel: [ val(meta), path ]
+    geneproj    = TANGRAM_RUN.out.geneproj // channel: [ val(meta), path ]
+    spatial_ct  = TANGRAM_RUN.out.spatial_ct // channel: [ val(meta), path ]
+    figures     = TANGRAM_RUN.out.figures // channel: [ val(meta), path ]
+    tangram_log = TANGRAM_RUN.out.tangram_log // channel: [ val(meta), path ]
+    integrated  = TANGRAM_RUN.out.integrated // channel: [ val(meta), path ]
+    h5ad        = TANGRAM_RUN.out.h5ad // channel: [ val(meta), path ]
 }
 
 workflow RUN_PALOM {
+
+    main:
     image_list = channel.from(
             file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep ? params.manifest_sep : ",")
         )
@@ -363,9 +609,14 @@ workflow RUN_PALOM {
             ]
         }
     SPATIAL_SCRAFTPALOM(image_list)
+
+    emit:
+    aligned_moving_image = SPATIAL_SCRAFTPALOM.out.aligned_moving_image // channel: [ val(meta), path ]
 }
 
 workflow RUN_NICHECOMPASS {
+
+    main:
     def file_list = channel.from(
             file(params.manifest, checkIfExists: true).splitCsv(header: true)
         )
@@ -380,9 +631,15 @@ workflow RUN_NICHECOMPASS {
             ]
         }
     NICHECOMPASS(file_list)
+
+    emit:
+    nichecompass_dir = NICHECOMPASS.out.nichecompass_dir // channel: [ val(meta), path ]
+    notebook         = NICHECOMPASS.out.notebook // channel: [ val(meta), path ]
 }
 
 workflow RUN_TERRA {
+
+    main:
     def anndata_list = channel.from(
             file(params.manifest, checkIfExists: true).splitCsv(header: true)
         )
@@ -393,9 +650,15 @@ workflow RUN_TERRA {
             ]
         }
     SPATIAL_TERRA(anndata_list)
+
+    emit:
+    processed_anndata = SPATIAL_TERRA.out.processed_anndata // channel: [ val(meta), path ]
+    tokenized_data    = SPATIAL_TERRA.out.tokenized_data // channel: [ val(meta), path ]
 }
 
 workflow RUN_SEGGER_PREDICT {
+
+    main:
     def ch_bundles = channel.from(file(params.manifest, checkIfExists: true).splitCsv(header: true, sep: params.manifest_sep ? params.manifest_sep : ","))
         .map { line ->
             def xenium_exp = file(line.xenium_exp, checkIfExists: true)
@@ -405,9 +668,16 @@ workflow RUN_SEGGER_PREDICT {
             ]
         }
     SEGGER_PREDICT(ch_bundles)
+
+    emit:
+    segmentation = SEGGER_PREDICT.out.segmentation // channel: [ val(meta), path ]
+    export_dir   = SEGGER_PREDICT.out.export_dir // channel: [ val(meta), path ]
+    geojson      = SEGGER_PREDICT.out.geojson // channel: [ val(meta), path ]
 }
 
 workflow RUN_DOTPY {
+
+    main:
     if (!params.manifest) {
         error("Please provide a samplesheet with --input <samplesheet.csv>")
     }
@@ -423,4 +693,18 @@ workflow RUN_DOTPY {
         }
 
     DOTPY(ch_input)
+
+    emit:
+    weights     = DOTPY.out.weights // channel: [ val(meta), path ]
+    annotations = DOTPY.out.annotations // channel: [ val(meta), path ]
+}
+
+// Helpers for building publish paths from the sample meta map
+def sampleOf(meta) {
+    return meta.sample_id ?: meta.id
+}
+
+// "<method>/<sample>" when the meta carries a segmentation method, otherwise just "<sample>"
+def methodSampleDir(meta) {
+    return meta.segmentation_method ? "${meta.segmentation_method}/${sampleOf(meta)}" : "${sampleOf(meta)}"
 }

@@ -67,6 +67,7 @@ workflow RESEGMENTATION {
 
   def ch_segger_result = channel.empty()
   def ch_proseg_result = channel.empty()
+  def ch_proseg_sd_zarr = channel.empty()
   def ch_baysor_segfree_result = channel.empty()
   def ch_cellpose_result = channel.empty()
   def ch_stardist_result = channel.empty()
@@ -84,6 +85,7 @@ workflow RESEGMENTATION {
     def ch_proseg_transcripts = ch_method_transcripts.filter { meta, _transcripts -> meta.segmentation_method == "proseg" }
     PROSEG_PRESET_PROSEG2BAYSOR(ch_proseg_bundles, ch_proseg_transcripts)
     ch_proseg_result = PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons
+    ch_proseg_sd_zarr = PROSEG_PRESET_PROSEG2BAYSOR.out.proseg_sd_zarr
   }
 
   if ("baysor_segfree" in selected_method_set) {
@@ -142,11 +144,12 @@ workflow RESEGMENTATION {
 
   emit:
   segmentation_result = segmentation_result // channel: [ val(meta), path(geojson) ]
+  proseg_sd_zarr      = ch_proseg_sd_zarr // channel: [ val(meta), path(*-output.zarr) ]
 }
 
 
 workflow INTEGRATE_ANALYSIS_OMERO {
-
+  main:
   if (!params.xenium_bundle && params.original) {
     params.xenium_bundle = params.original
   }
@@ -200,6 +203,7 @@ workflow INTEGRATE_ANALYSIS_OMERO {
   }
 
   // ---- integrate external analyses sequentially
+  def ch_integrated = channel.empty()
   def analysis_list = []
   if (params.analysis_files) {
     if (params.analysis_files instanceof List) {
@@ -216,6 +220,7 @@ workflow INTEGRATE_ANALYSIS_OMERO {
     // Build the exact 4-tuple the process expects:
     // (meta, original_dataset_path, analysis_path, sample_name)
     ch_current_dataset.map { m, orig, sname -> tuple(m, orig, analysis_path, sname) } | XENIUM_INTEGRATE
+    ch_integrated = ch_integrated.mix(XENIUM_INTEGRATE.out[0]).mix(XENIUM_INTEGRATE.out[1])
 
     // Update "current dataset pointer" to the new integrated output
     if ((params.output_type ?: 'h5ad') == 'spatialdata') {
@@ -232,4 +237,7 @@ workflow INTEGRATE_ANALYSIS_OMERO {
   }
 
   ch_current_dataset.view()
+
+  emit:
+  integrated = ch_integrated // channel: [ val(meta), path(<sample>.h5ad | <sample>.zarr) ]
 }
