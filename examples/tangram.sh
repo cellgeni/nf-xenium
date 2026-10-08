@@ -18,7 +18,7 @@ source "$(dirname "$0")/../scripts/common_env.sh"
 
 nextflow run "$(dirname "$0")/../main.nf" \
     -profile lsf,singularity \
-    -entry RUN_TANGRAM \
+    --mode tangram \
     --bundle "$BUNDLE" \
     --ref_h5ad "$REF_H5AD" \
     --add_imputed_genes true \

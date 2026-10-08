@@ -19,7 +19,7 @@ nextflow run "$(dirname "$0")/../main.nf" \
     -w "$WORKDIR" \
     -profile lsf,singularity \
     -qs 1000 \
-    -entry RUN_NICHECOMPASS \
+    --mode nichecompass \
     --nichecompass_h5ads "$MANIFEST" \
     -resume
 

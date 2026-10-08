@@ -141,7 +141,7 @@ nextflow run main.nf \
 | `--xenium_bundle`                | unset                                            | Single Xenium bundle path. Mutually exclusive with `--manifest`.                                                                                                                                          |
 | `--he_image`                     | unset                                            | H&E image for single-bundle PALOM registration. Manifest mode uses the `HE` column instead.                                                                                                               |
 | `--sample_id`                    | bundle basename                                  | Sample/output ID for single-bundle runs. Manifest mode can use `sample_id` or `id` columns.                                                                                                               |
-| `--out_dir`                      | `.`                                              | Master output directory for selected published outputs. Currently applies to PALOM, Xenium Ranger import segmentation, and TERRA outputs.                                                                 |
+| `--out_dir`                      | `.`                                              | Root directory for all published outputs (see [Outputs](#outputs)). Defaults to a timestamped directory. |
 | `--segmentation_methods`         | `proseg`                                         | One or more segmentation methods to run.                                                                                                                                                                  |
 | `--nuclei_segmentation_method`   | `none`                                           | Optional nuclei segmentation method: `none`, `cellpose`, or `stardist`.                                                                                                                                   |
 | `--default_transcript_file_name` | `transcripts.parquet`                            | Transcript file inside each Xenium bundle.                                                                                                                                                                |
@@ -162,50 +162,59 @@ nextflow run main.nf \
 | `--run_dotpy`                    | `false`                                          | Run DOTPY on each resegmented bundle that ends up with a reference h5ad (per-sample or `--ref_h5ad`) right after Xenium Ranger import.                                                                    |
 | `--ref_h5ad`                     | unset                                            | Default reference scRNA-seq h5ad for Tangram and DOTPY, used by any sample that doesn't set its own `ref_h5ad` in the manifest. See `--save_format`, `--add_imputed_genes`, and `--add_celltypes` to control Tangram's output.                            |
 
-## Additional Entry Points
+## Additional Modes
 
-The top-level `main.nf` also exposes standalone workflows:
+`main.nf` has a single entry workflow. By default (`--mode pipeline`) it runs the
+full pipeline; the other modes run one stage on its own:
 
-| Entry                          | Purpose                                                                                                |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `RUN_INTEGRATE_ANALYSIS_OMERO` | Integrate external analysis files into a Xenium bundle and optionally annotate from OMERO.             |
-| `RUN_TANGRAM`                  | Run the Tangram workflow.                                                                              |
-| `RUN_PALOM`                    | Run PALOM image registration from either `xenium_exp` + `HE` or `id` + `ref_image` + `moving_image`.   |
-| `RUN_NICHECOMPASS`             | Run NicheCompass from an AnnData manifest.                                                             |
-| `RUN_TERRA`                    | Run TERRA from a manifest with `id` and `anndata`. WIP; Sanger FARM `sanger,singularity` only for now. |
-| `RUN_SEGGER_PREDICT`           | Run the Segger prediction subworkflow on Xenium bundles.                                               |
+| `--mode`          | Purpose                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------ |
+| `integrate_omero` | Integrate external analysis files into a Xenium bundle and optionally annotate from OMERO.             |
+| `tangram`         | Run the Tangram workflow.                                                                              |
+| `palom`           | Run PALOM image registration from either `xenium_exp` + `HE` or `id` + `ref_image` + `moving_image`.   |
+| `nichecompass`    | Run NicheCompass from an AnnData manifest.                                                             |
+| `terra`           | Run TERRA from a manifest with `id` and `anndata`. WIP; Sanger FARM `sanger,singularity` only for now. |
+| `segger_predict`  | Run the Segger prediction subworkflow on Xenium bundles.                                               |
+| `dotpy`           | Run DOTPY from a manifest with `sample`, `sc_adata` and `sp_adata`.                                    |
 
 Example:
 
 ```bash
 nextflow run main.nf \
-  -entry RUN_TERRA \
+  --mode terra \
   --manifest samplesheets/terra_only.csv \
   -profile sanger,singularity \
   -resume
 ```
 
+The former `-entry RUN_*` entry points are gone: Nextflow's strict syntax does
+not support `-entry`, and named workflows cannot publish outputs.
+
 See the scripts in [examples](examples) for additional command templates.
 
 ## Outputs
 
-Outputs are published into method-specific directories in the launch directory.
-Set `--out_dir` to place PALOM, Xenium Ranger import segmentation, and TERRA
-outputs under a different root. Common output directories include:
+All results are published by the workflow `output` block (no `publishDir`) into
+`--out_dir` (equivalently `-output-dir`), which defaults to a timestamped
+directory in the launch directory:
 
-- `resegmented_xenium_bundle_<method>_<nuclei_method>_<args>`
-- `palom_registered_ome_tiffs`
-- `<method>_tiled_segmentation`
-- `<method>_spatialdata_xeniumbundle`
-- `<method>_spatialdata_export`
-- `<method>_TERRA_output`
-- `<method>_segtraq_qc_prior`
-- `<method>_segtraq_qc_after`
-- `<method>_multiqc_bundles_prior`
-- `<method>_multiqc_after_xr`
+```text
+<out_dir>/
+  bundles/<sample>/<method>/        # Xenium Ranger resegmented bundle
+  bundles.csv                       # index: sample, method, nuclei_method, bundle path
+  segmentation/<method>/<sample>/   # polygons (and proseg zarr) from each method
+  segmentation/nuclei_<method>/<sample>/
+  qc/segtraq/before/<sample>/
+  qc/segtraq/after/<method>/<sample>/
+  qc/multiqc/before/
+  qc/multiqc/after/<method>/
+  downstream/{tangram,dotpy,terra,nichecompass}/<method>/<sample>/
+  downstream/h5ad/<method>/<sample>/
+  registration/palom/
+```
 
-Nextflow work files are written to the default `work` directory unless `-w` is
-set.
+`bundles.csv` can be used to build manifests for downstream steps. Nextflow work
+files are written to the default `work` directory unless `-w` is set.
 
 ## FAQ
 
