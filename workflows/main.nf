@@ -5,10 +5,10 @@ include {
   TILED_SEGMENTATION as TILED_SEGMENTATION_INSTANSEG ;
   TILED_SEGMENTATION as TILED_SEGMENTATION_BAYSOR_RUN
 } from '../subworkflows/sanger-cellgeni/tiled_segmentation/main'
-include { PROSEG_PRESET_PROSEG2BAYSOR                         } from '../subworkflows/local/proseg_subprocess.nf'
+include { PROSEG_PRESET_PROSEG2BAYSOR                         } from '../subworkflows/sanger-cellgeni/proseg_preset_proseg2baysor/main'
 include { TERRA                                               } from '../subworkflows/sanger-cellgeni/terra/main'
 include { SEGGER_PREDICT                                      } from '../subworkflows/sanger-cellgeni/segger_predict/main'
-include { BAYSOR_RUN as BAYSOR_RUN_SEGFREE ; BAYSOR_RUN as BAYSOR_RUN_WITH_PRIOR } from '../modules/local/baysor/run/main'
+include { BAYSOR_RUN as BAYSOR_RUN_SEGFREE ; BAYSOR_RUN as BAYSOR_RUN_WITH_PRIOR } from '../modules/sanger-cellgeni/baysor/run/main'
 
 include { COPY_XENIUM_BUNDLE                                  } from '../modules/local/copy_xenium_bundle/main'
 include { OMERO_ANNOT_XENIUM                                  } from '../modules/local/omero_annot_xenium/main'
@@ -91,8 +91,8 @@ workflow RESEGMENTATION {
   if ("baysor_segfree" in selected_method_set) {
     def ch_baysor_segfree_transcripts = ch_method_transcripts.filter { meta, _transcripts -> meta.segmentation_method == "baysor_segfree" }
     def ch_baysor_segfree_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
-    BAYSOR_RUN_SEGFREE(ch_baysor_segfree_transcripts, [], ch_baysor_segfree_config, params.baysor_scale ?: 30)
-    ch_baysor_segfree_result = BAYSOR_RUN_SEGFREE.out.segmentation
+    BAYSOR_RUN_SEGFREE(ch_baysor_segfree_transcripts.map { meta, transcripts -> tuple(meta, transcripts, []) }, ch_baysor_segfree_config)
+    ch_baysor_segfree_result = BAYSOR_RUN_SEGFREE.out.molecules
   }
 
   if ("cellpose" in selected_method_set) {
@@ -127,10 +127,10 @@ workflow RESEGMENTATION {
     def baysor_run_tiled_method = params.baysor_prior_method?.toUpperCase()
     TILED_SEGMENTATION_BAYSOR_RUN(ch_baysor_run_images, baysor_run_tiled_method)
     RASTERIO_RASTERIZE(TILED_SEGMENTATION_BAYSOR_RUN.out.geojson.combine(ch_baysor_run_images, by: 0))
-    def ch_baysor_run_label_image = RASTERIO_RASTERIZE.out.label_image.map { _meta, label_img -> label_img }
+    def ch_baysor_run_label_image = RASTERIO_RASTERIZE.out.label_image
     def ch_baysor_run_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
-    BAYSOR_RUN_WITH_PRIOR(ch_baysor_run_transcripts, ch_baysor_run_label_image, ch_baysor_run_config, params.baysor_scale ?: 30)
-    ch_baysor_run_result = BAYSOR_RUN_WITH_PRIOR.out.polygons2d
+    BAYSOR_RUN_WITH_PRIOR(ch_baysor_run_transcripts.join(ch_baysor_run_label_image, by: 0), ch_baysor_run_config)
+    ch_baysor_run_result = BAYSOR_RUN_WITH_PRIOR.out.polygons_2d
   }
 
   segmentation_result = channel.empty()
