@@ -20,3 +20,4 @@ pyproject.toml
 .DS_Store
 nxf-work*
 test*
+.vscode
