@@ -1,11 +1,10 @@
 process PROSEG {
     tag "${meta.id}"
-    label 'process_high'
 
     conda "${moduleDir}/environment.yml"
     container "${workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container
-        ? 'quay.io/cellgeni/proseg:3.1.0'
-        : 'quay.io/cellgeni/proseg:3.1.0'}"
+        ? 'quay.io/cellgeni/proseg:3.2.0'
+        : 'quay.io/cellgeni/proseg:3.2.0'}"
 
     input:
     tuple val(meta), path(transcripts)
@@ -16,7 +15,7 @@ process PROSEG {
     tuple val(meta), path("*-output.zarr"), emit: sd_zarr
     tuple val(meta), path("*cell-metadata.{csv,csv.gz,parquet}", arity: '1'), emit: cell_metadata
     tuple val(meta), path("*cell-polygons-layers.geojson.gz", arity: '1'), emit: cell_polygons_layers
-    tuple val(meta), path("*expected-counts.{csv,csv.gz,parquet}", arity: '1'), emit: expected_counts
+    tuple val(meta), path("*expected-counts.{csv,csv.gz,parquet,mtx.gz}", arity: '1'), emit: expected_counts
     tuple val(meta), path("*cell-polygons-union.geojson.gz", arity: '1'), emit: union_cell_polygons
     tuple val(meta), path("*maxpost-counts.{csv,csv.gz,parquet}"), emit: maxpost_counts, optional: true
     tuple val(meta), path("*output-rates.{csv,csv.gz,parquet}"), emit: output_rates, optional: true
@@ -57,6 +56,7 @@ process PROSEG {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}-"
     """
+    mkdir -p ${prefix}output.zarr
     echo | gzip > ${prefix}cell-metadata.${cell_metadata_fmt}
     echo | gzip > ${prefix}cell-polygons.geojson.gz
     echo | gzip > ${prefix}cell-polygons-layers.geojson.gz
@@ -66,7 +66,7 @@ process PROSEG {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        proseg: \$(proseg --version | sed "s/proseg //")
+        proseg: "stub"
     END_VERSIONS
     """
 }

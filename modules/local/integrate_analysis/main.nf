@@ -11,7 +11,6 @@ process XENIUM_INTEGRATE {
     tag "$meta.id"
     label 'process_medium'
     container params.sif_image_integrate
-    publishDir params.outdir, mode: 'copy', overwrite: true
 
     input:
     tuple val(meta), path(original), path(analysis), val(sample_name)
@@ -106,7 +105,6 @@ process XENIUM_INTEGRATE_WITH_TYPE {
     tag "$meta.id"
     label 'process_medium'
     container params.sif_image_integrate
-    publishDir params.outdir, mode: 'copy', overwrite: true
 
     input:
     tuple val(meta), path(original), path(analysis), val(sample_name), val(output_type)

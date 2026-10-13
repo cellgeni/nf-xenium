@@ -1,2 +1,3 @@
-id,xenium_exp
-xenium_exp_2,/nfs/team283_imaging/0XeniumExports/AC_PDI/20231130__122530__AC_PDI_Hs_brain_PD_TE_pilot/output-XETG00155__0017346__CD2-BRA-12-FO-1__20231130__122707/
+id,xenium_exp,HE,ref_h5ad
+sample_1,/path/to/xenium/bundle/sample_1,/path/to/HE/sample_1.ndpi,/path/to/reference/sample_1.h5ad
+sample_2,/path/to/xenium/bundle/sample_2,/path/to/HE/sample_2.ndpi,/path/to/reference/sample_2.h5ad

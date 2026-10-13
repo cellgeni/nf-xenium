@@ -8,7 +8,7 @@ process XENIUM_INTEGRATE {
     tag "$meta.id"
     label 'process_medium'
 
-    publishDir params.outdir, mode: 'copy', overwrite: true
+    publishDir params.out_dir, mode: 'copy', overwrite: true
 
     input:
     tuple val(meta), path(original), path(analysis)
@@ -27,7 +27,7 @@ process XENIUM_INTEGRATE {
 
     script:
     // required positional args
-    def outdir = params.outdir ?: 'results'
+    def out_dir = params.out_dir ?: 'results'
     // optional args (strings; Fire will parse booleans, lists, dicts if you pass Python-literals)
     def opt_output_type   = params.output_type   ?: 'h5ad'          // 'h5ad' | 'spatialdata'
     def opt_sample_col    = params.sample_col    ?: 'sample'
@@ -60,7 +60,7 @@ process XENIUM_INTEGRATE {
     python -m bin.integrate_analysis \\
       "${original}" \\
       "${analysis}" \\
-      "${outdir}" \\
+      "${out_dir}" \\
       ${flags.join(' ')}
 """
 

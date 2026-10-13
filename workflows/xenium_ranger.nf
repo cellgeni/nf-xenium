@@ -7,9 +7,7 @@ workflow XeniumRanger {
 
     // Create the input tuple for the process
     XENIUMRANGER_IMPORT_SEGMENTATION(
-        tuple(meta, xenium_bundle, params.cells, params.nuclei, params.coordinate_transform, params.transcript_assignment, params.viz_polygons),
-        channel.of(params.expansion_distance),
-        params.units,
+        tuple(meta, xenium_bundle, params.cells, params.nuclei, params.coordinate_transform, params.transcript_assignment, params.viz_polygons)
     )
 }
 
@@ -49,8 +47,6 @@ workflow XeniumRanger_batch {
 
     // Create the input tuple for the process
     XENIUMRANGER_IMPORT_SEGMENTATION(
-        for_xenium_ranger,
-        params.expansion_distance,
-        params.units,
+        for_xenium_ranger
     )
 }

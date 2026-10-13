@@ -17,3 +17,7 @@ pyproject.toml
 .codex
 .claude
 .nf-test*
+.DS_Store
+nxf-work*
+test*
+.vscode
