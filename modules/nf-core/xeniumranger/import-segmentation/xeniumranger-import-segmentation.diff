@@ -9,7 +9,8 @@ Changes in 'xeniumranger/import-segmentation/main.nf':
 +    tag "${meta.id}"
      label 'process_high'
  
-     container "quay.io/nf-core/xeniumranger:4.0"
+-    container "quay.io/nf-core/xeniumranger:4.0"
++    container "quay.io/cellgeni/xeniumranger:4.0.1"
 @@ -18,7 +18,7 @@
  
      // Exit if running this module with -profile conda / -profile mamba
