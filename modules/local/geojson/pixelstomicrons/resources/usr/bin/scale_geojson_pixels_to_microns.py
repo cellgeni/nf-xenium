@@ -38,6 +38,11 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Override pixel size in microns per pixel instead of reading experiment.xenium",
     )
+    parser.add_argument(
+        "--pixel-size-output",
+        required=False,
+        help="Optional path to write the resolved pixel size (microns per pixel) as plain text",
+    )
     parser.add_argument("--version", action="store_true", help="Print version and exit")
     args = parser.parse_args()
 
@@ -166,6 +171,11 @@ def main() -> None:
     pixel_size = args.pixel_size if args.pixel_size else read_pixel_size(Path(args.xenium))
     if not math.isfinite(pixel_size) or pixel_size <= 0:
         raise ValueError(f"Pixel size must be a positive finite number, got {pixel_size}")
+
+    if args.pixel_size_output:
+        pixel_size_output_path = Path(args.pixel_size_output)
+        pixel_size_output_path.parent.mkdir(parents=True, exist_ok=True)
+        pixel_size_output_path.write_text(f"{pixel_size}\n", encoding="utf-8")
 
     with Path(args.input).open("r", encoding="utf-8") as handle:
         payload = json.load(handle)

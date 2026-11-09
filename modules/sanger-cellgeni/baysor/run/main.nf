@@ -9,16 +9,16 @@ process BAYSOR_RUN {
     path config
 
     output:
-    tuple val(meta), path("${out_dir}"                                                                      , type: 'dir'), emit: outdir
-    tuple val(meta), path("${out_dir}/{segmentation.csv,molecules.parquet}")                                               , emit: molecules
-    tuple val(meta), path("${out_dir}/{segmentation_cell_stats.csv,cells.parquet}")                                        , emit: cell_stats
-    tuple val(meta), path("${out_dir}/{segmentation_counts.loom,segmentation_counts.tsv,feature_matrix.h5}")               , emit: counts
-    tuple val(meta), path("${out_dir}/{segmentation_polygons_2d.json,cell_boundaries.parquet}")             , optional: true, emit: polygons_2d
-    tuple val(meta), path("${out_dir}/{segmentation_polygons_3d.json,cell_boundaries_3d.parquet}")          , optional: true, emit: polygons_3d
-    tuple val(meta), path("${out_dir}/segmentation_plot.html")                                              , optional: true, emit: plot
-    tuple val(meta), path("${out_dir}/diagnostic_report.html")                                              , optional: true, emit: report
-    tuple val(meta), path("${out_dir}/{segmentation_params.dump.toml,run_params.toml}")                                    , emit: params
-    tuple val(meta), path("${out_dir}/{segmentation_log.log,run.log}")                                                     , emit: log
+    tuple val(meta), path("${out_dir}", type: 'dir'), emit: outdir
+    tuple val(meta), path("${out_dir}/{segmentation.csv,molecules.parquet}"), emit: molecules
+    tuple val(meta), path("${out_dir}/{segmentation_cell_stats.csv,cells.parquet}"), emit: cell_stats
+    tuple val(meta), path("${out_dir}/{segmentation_counts.loom,segmentation_counts.tsv,feature_matrix.h5}"), emit: counts
+    tuple val(meta), path("${out_dir}/{segmentation_polygons_2d.json,cell_boundaries.parquet}"), optional: true, emit: polygons_2d
+    tuple val(meta), path("${out_dir}/{segmentation_polygons_3d.json,cell_boundaries_3d.parquet}"), optional: true, emit: polygons_3d
+    tuple val(meta), path("${out_dir}/segmentation_plot.html"), optional: true, emit: plot
+    tuple val(meta), path("${out_dir}/diagnostic_report.html"), optional: true, emit: report
+    tuple val(meta), path("${out_dir}/{segmentation_params.dump.toml,run_params.toml}"), emit: params
+    tuple val(meta), path("${out_dir}/{segmentation_log.log,run.log}"), emit: log
     tuple val("${task.process}"), val('baysor'), val('0.9.0'), topic: versions, emit: versions_baysor_run
 
     when:
