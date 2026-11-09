@@ -37,6 +37,14 @@ output:
             type: file
             description: GeoJSON with X/Y coordinates scaled to microns.
             pattern: "*.microns.geojson"
+  - pixel_size:
+      - - meta:
+            type: map
+            description: Groovy Map containing sample information.
+        - "*.pixel_size.txt":
+            type: file
+            description: Plain-text file containing the resolved pixel size (microns per pixel).
+            pattern: "*.pixel_size.txt"
   - versions:
       - versions:
             type: string

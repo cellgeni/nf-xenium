@@ -4,10 +4,9 @@
 // Runs proseg for the xenium format and proseg2baysor to generate cell ploygons
 //
 
-include { PROSEG                           } from './../../modules/nf-core/proseg/proseg/main'
-include { PROSEG_TO_BAYSOR                 } from './../../modules/nf-core/proseg/proseg_to_baysor/main'
-include { GEOJSON_FEATURECOLLECTION        } from './../../modules/local/geojson/featurecollection/main'
-include { XENIUMRANGER_IMPORT_SEGMENTATION } from './../../modules/nf-core/xeniumranger/import-segmentation/main'
+include { PROSEG                    } from '../../../modules/sanger-cellgeni/proseg/proseg/main'
+include { PROSEG_TO_BAYSOR          } from '../../../modules/sanger-cellgeni/proseg/proseg_to_baysor/main'
+include { GEOJSON_FEATURECOLLECTION } from '../../../modules/sanger-cellgeni/geojson/featurecollection/main'
 
 workflow PROSEG_PRESET_PROSEG2BAYSOR {
     take:

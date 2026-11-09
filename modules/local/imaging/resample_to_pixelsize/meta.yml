@@ -1,0 +1,59 @@
+name: "imaging/resample_to_pixelsize"
+description: Resample a reference raster so that 1 output pixel equals 1 unit (e.g. 1 micron) of the input raster's native resolution.
+keywords:
+  - imaging
+  - gdal
+  - resample
+  - pixel-size
+tools:
+  - "gdal_translate":
+      description: "GDAL raster conversion utility, used here to resample a raster by percentage outsize."
+      homepage: "https://gdal.org"
+      documentation: "https://gdal.org/programs/gdal_translate.html"
+      licence: ["MIT"]
+
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. `[ id:'sample1' ]`
+    - reference_image:
+        type: file
+        description: Reference raster at native (e.g. pixel) resolution.
+        pattern: "*.tif"
+    - pixel_size:
+        type: val
+        description: |
+          Microns (or other units) per native pixel. Used as the outsize
+          percentage so the output raster has 1 pixel per unit, matching a
+          GeoJSON already scaled into that unit via geojson/pixelstomicrons.
+
+output:
+  template:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1' ]`
+      - "*umpp.tif":
+          type: file
+          description: Resampled raster, usable as a --like template for rasterio/rasterize.
+          pattern: "*umpp.tif"
+
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - gdal:
+          type: string
+          description: The name of the tool
+      - gdal_translate --version | cut -d, -f1:
+          type: eval
+          description: The expression to obtain the version of GDAL
+
+authors:
+  - "codex"
+maintainers:
+  - "codex"

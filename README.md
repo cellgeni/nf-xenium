@@ -315,7 +315,7 @@ Run module and subworkflow tests with `nf-test` from the relevant test path, for
 example:
 
 ```bash
-nf-test test modules/nf-core/proseg/proseg/tests/main.nf.test
+nf-test test modules/sanger-cellgeni/proseg/proseg/tests/main.nf.test
 ```
 
 The repository contains local modules under `modules/local`, Sanger CellGenI
