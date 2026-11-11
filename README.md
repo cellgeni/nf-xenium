@@ -95,7 +95,13 @@ The default entry point is `main.nf`. It:
 2. Optionally mirrors bundles locally with `--mirror true`.
 3. Runs the selected segmentation method or methods.
 4. Imports segmentation results into each Xenium bundle with
-   `XENIUMRANGER_IMPORT_SEGMENTATION`.
+   `XENIUMRANGER_IMPORT_SEGMENTATION`. Transcript-based methods (`proseg`,
+   `baysor_segfree`, `baysor_run`) are imported as transcript assignments
+   (`--transcript-assignment` + `--viz-polygons`). Image-based methods are
+   imported as cell polygons (`--cells`), paired with nuclei from
+   `--nuclei_segmentation_method`, or with the bundle's original nuclei when that
+   is `none`. In the original-nuclei case, nuclei that fall outside every
+   imported cell are expanded into extra cells by Xenium Ranger.
 5. Optionally runs QC.
 6. When `--run_tangram true` is set, runs Tangram on each resegmented bundle
    that has a reference h5ad, from either the manifest's `ref_h5ad` column or
@@ -157,6 +163,7 @@ nextflow run main.nf \
 | `--run_multiqc`                  | `false`                                          | Run MultiQC on input bundles and post-Xenium Ranger bundles.                                                                                                                                              |
 | `--export_spatialdata`           | `false`                                          | Export SpatialData after Xenium Ranger import.                                                                                                                                                            |
 | `--run_nichecompass`             | `false`                                          | Run NicheCompass on the exported h5ad files. Requires `--cell_type_key`, `--sample_key`, `--counts_key`, and `--spatial_key`.                                                                             |
+| `--xr_transcript_assignment`    | `true`                                           | Import `proseg`, `baysor_segfree` and `baysor_run` into Xenium Ranger with `--transcript-assignment`/`--viz-polygons`, keeping each tool's own transcript-to-cell assignments. These bundles have no nucleus boundaries, and `--nuclei_segmentation_method` and `--coordinate_transform` are not applied to them. Set `false` to import their 2D polygons with `--cells` (plus nuclei) instead. |
 | `--units`                        | inferred                                         | Units passed to Xenium Ranger import segmentation. Override only when all imported segmentation files use the same explicit unit.                                                                         |
 | `--run_tangram`                  | `false`                                          | Run Tangram on each resegmented bundle that ends up with a reference h5ad (per-sample or `--ref_h5ad`) right after Xenium Ranger import.                                                                  |
 | `--run_dotpy`                    | `false`                                          | Run DOTPY on each resegmented bundle that ends up with a reference h5ad (per-sample or `--ref_h5ad`) right after Xenium Ranger import.                                                                    |

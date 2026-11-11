@@ -58,6 +58,7 @@ process BAYSOR_RUN {
     if (workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1) {
         error("BAYSOR_RUN module does not support Conda. Please use Docker / Singularity / Podman instead.")
     }
+    out_dir_name = "${meta.id}_baysor_output"
     """
     mkdir ${out_dir_name}
     touch ${out_dir_name}/segmentation.csv
