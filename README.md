@@ -97,7 +97,10 @@ The default entry point is `main.nf`. It:
 4. Imports segmentation results into each Xenium bundle with
    `XENIUMRANGER_IMPORT_SEGMENTATION`. Transcript-based methods (`proseg`,
    `baysor_segfree`, `baysor_run`) are imported as transcript assignments
-   (`--transcript-assignment` + `--viz-polygons`). Image-based methods are
+   (`--transcript-assignment` + `--viz-polygons`). Their outlines are, by default,
+   concave hulls of each cell's assigned transcripts at the observed positions
+   (`--xr_viz_polygons`), so every counted transcript is drawn inside its cell;
+   neighbouring outlines may overlap. Image-based methods are
    imported as cell polygons (`--cells`), paired with nuclei from
    `--nuclei_segmentation_method`, or with the bundle's original nuclei when that
    is `none`. In the original-nuclei case, nuclei that fall outside every
@@ -164,6 +167,7 @@ nextflow run main.nf \
 | `--export_spatialdata`           | `false`                                          | Export SpatialData after Xenium Ranger import.                                                                                                                                                            |
 | `--run_nichecompass`             | `false`                                          | Run NicheCompass on the exported h5ad files. Requires `--cell_type_key`, `--sample_key`, `--counts_key`, and `--spatial_key`.                                                                             |
 | `--xr_transcript_assignment`    | `true`                                           | Import `proseg`, `baysor_segfree` and `baysor_run` into Xenium Ranger with `--transcript-assignment`/`--viz-polygons`, keeping each tool's own transcript-to-cell assignments. These bundles have no nucleus boundaries, and `--nuclei_segmentation_method` and `--coordinate_transform` are not applied to them. Set `false` to import their 2D polygons with `--cells` (plus nuclei) instead. |
+| `--xr_viz_polygons`             | `concave_hull`                                   | Outlines Xenium Ranger shows for transcript-assignment imports. Xenium Ranger takes counts only from the assignment CSV, so the tool's own polygons can disagree with them (for proseg, about 25% of a cell's counted transcripts fall outside its polygon). `concave_hull` / `convex_hull` rebuild each outline from the cell's assigned transcripts at their observed positions (buffered by 0.25 µm), so all counted transcripts are inside; outlines may overlap and cell area means the area covered by the cell's transcripts. `segmentation` keeps the tool's polygons. Tune via `ext.args` of `GEOJSON_TRANSCRIPTHULLS` (`--concave-ratio`, `--buffer`). |
 | `--units`                        | inferred                                         | Units passed to Xenium Ranger import segmentation. Override only when all imported segmentation files use the same explicit unit.                                                                         |
 | `--run_tangram`                  | `false`                                          | Run Tangram on each resegmented bundle that ends up with a reference h5ad (per-sample or `--ref_h5ad`) right after Xenium Ranger import.                                                                  |
 | `--run_dotpy`                    | `false`                                          | Run DOTPY on each resegmented bundle that ends up with a reference h5ad (per-sample or `--ref_h5ad`) right after Xenium Ranger import.                                                                    |

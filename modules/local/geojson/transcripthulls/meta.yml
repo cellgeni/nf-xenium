@@ -1,0 +1,53 @@
+name: "geojson/transcripthulls"
+description: |
+  Build Xenium Ranger --viz-polygons from a transcript assignment CSV: each cell's outline is the
+  (buffered) concave or convex hull of its assigned transcripts at their observed Xenium positions,
+  so every transcript counted for a cell is drawn inside that cell's outline. Outlines may overlap.
+keywords:
+  - geojson
+  - polygon
+  - xenium
+  - transcript assignment
+tools:
+  - "build_transcript_hulls.py":
+      description: Build per-cell hull polygons from transcript-to-cell assignments.
+      homepage: "https://shapely.readthedocs.io/"
+      documentation: "https://shapely.readthedocs.io/en/stable/reference/shapely.concave_hull.html"
+      tool_dev_url: "https://github.com/shapely/shapely"
+      doi: ""
+      licence: ["MIT"]
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information.
+          e.g. [ id:'sample1' ]
+    - assignments:
+        type: file
+        description: Transcript assignment CSV with transcript_id, cell and is_noise columns (proseg-to-baysor or Baysor segmentation.csv).
+        pattern: "*.csv"
+    - transcripts:
+        type: file
+        description: transcripts.parquet from the Xenium bundle (observed transcript positions).
+        pattern: "transcripts.parquet"
+output:
+  - geojson:
+      - - meta:
+            type: map
+            description: Groovy Map containing sample information.
+        - "*.hulls.geojson":
+            type: file
+            description: GeoJSON FeatureCollection with one Polygon per cell; feature id is the cell ID from the CSV.
+            pattern: "*.hulls.geojson"
+  - versions:
+      - versions:
+            type: string
+            description: Tool versions emitted by the module.
+args:
+  - "--hull convex|concave (default concave)"
+  - "--concave-ratio <float> (default 0.1; 0 = most concave, 1 = convex)"
+  - "--buffer <microns> (default 0.25)"
+authors:
+  - "Tong Li"
+maintainers:
+  - "Tong Li"

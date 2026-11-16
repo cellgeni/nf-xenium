@@ -8,6 +8,7 @@ include { TANGRAM_RUN                             } from './workflows/tangram.nf
 include { DOTPY_RUN                               } from './workflows/dotpy.nf'
 include { XENIUMRANGER_IMPORT_SEGMENTATION        } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
 include { GEOJSON_PIXELSTOMICRONS                 } from './modules/local/geojson/pixelstomicrons/main.nf'
+include { GEOJSON_TRANSCRIPTHULLS                 } from './modules/local/geojson/transcripthulls/main.nf'
 include { SPATIALDATA_XENIUMBUNDLE                } from './modules/local/spatialdata/xeniumbundle/main.nf'
 include { SEGTRAQ_QC_BEFORE_RESEG ; SEGTRAQ_QC_AFTER_RESEG ; MULTIQC_BEFORE_RESEG ; MULTIQC_AFTER_RESEG } from './workflows/qc.nf'
 include { MIRRORXENIUM                            } from './modules/local/mirrorxenium/main'
@@ -306,6 +307,18 @@ workflow XENIUM_PIPELINE {
             log.warn("--coordinate_transform is ignored by Xenium Ranger when importing transcript assignments (${xr_transcript_assignment_methods.join(', ')}).")
         }
     }
+    // Outlines shown for transcript-assignment imports. Xenium Ranger requires --viz-polygons but counts only
+    // from the CSV, so the segmentation tool's own polygons can disagree with the counts (proseg draws them
+    // around its re-estimated transcript positions). The hulls are rebuilt from each cell's assigned
+    // transcripts at their observed positions, so every counted transcript is drawn inside its cell.
+    def valid_xr_viz_polygons = ["concave_hull", "convex_hull", "segmentation"]
+    def xr_viz_polygons = "${params.xr_viz_polygons}".trim().toLowerCase()
+    if (!(xr_viz_polygons in valid_xr_viz_polygons)) {
+        error("Unknown --xr_viz_polygons '${params.xr_viz_polygons}'. Please choose one of: ${valid_xr_viz_polygons.join(', ')}.")
+    }
+    if (xr_transcript_assignment_methods) {
+        log.info("Xenium Ranger --viz-polygons for ${xr_transcript_assignment_methods.join(', ')}: ${xr_viz_polygons == 'segmentation' ? "the segmentation tool's own polygons" : "${xr_viz_polygons.replace('_', ' ')}s of each cell's assigned transcripts"}.")
+    }
 
     if (segtraq_metrics) {
         log.info("Will run SegTraq QC before resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
@@ -357,6 +370,16 @@ workflow XENIUM_PIPELINE {
     def ch_transcript_assignment = RESEGMENTATION.out.transcript_assignment
         .filter { meta, _csv, _polygons -> meta.segmentation_method in xr_transcript_assignment_methods }
         .map { meta, csv, polygons -> tuple(meta.id, csv, polygons) }
+
+    if (xr_viz_polygons != "segmentation") {
+        def ch_hull_input = ch_original_method_bundles
+            .join(ch_transcript_assignment, by: 0)
+            .map { _key, meta, bundle, csv, _polygons -> tuple(meta, file(csv, checkIfExists: true), file("${bundle}/transcripts.parquet", checkIfExists: true)) }
+        GEOJSON_TRANSCRIPTHULLS(ch_hull_input)
+        ch_transcript_assignment = ch_transcript_assignment
+            .join(GEOJSON_TRANSCRIPTHULLS.out.geojson.map { meta, hulls -> tuple(meta.id, hulls) }, by: 0)
+            .map { key, csv, _polygons, hulls -> tuple(key, csv, hulls) }
+    }
 
     // Transcript assignments: no nuclei, no coordinate transform (Xenium Ranger ignores it in this mode),
     // and the proseg/Baysor outputs are in transcript (micron) space.
