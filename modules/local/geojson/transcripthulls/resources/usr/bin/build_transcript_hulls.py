@@ -13,7 +13,7 @@ import argparse
 import json
 import sys
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 CHUNK_POINTS = 20_000_000
 
 
@@ -93,10 +93,13 @@ def main():
         del points, hulls
     del coords
     outlines = np.concatenate(outlines)
+    outlines = shapely.set_precision(outlines, 1e-3)
     # Xenium Ranger rejects multipolygons; a positive buffer of a hull is always one polygon, but guard anyway.
     multi = shapely.get_type_id(outlines) != shapely.GeometryType.POLYGON
     outlines[multi] = shapely.convex_hull(outlines[multi])
-    outlines = shapely.set_precision(outlines, 1e-3)
+    # Xenium Ranger also rejects holes, which buffering a spiky concave hull can create where spikes touch.
+    holes = shapely.get_num_interior_rings(outlines) > 0
+    outlines[holes] = shapely.polygons(shapely.get_exterior_ring(outlines[holes]))
 
     features = [
         {"type": "Feature", "id": str(cell), "properties": {}, "geometry": json.loads(shapely.to_geojson(geom))}
@@ -106,7 +109,7 @@ def main():
         json.dump({"type": "FeatureCollection", "features": features}, fh)
 
     print(f"cells: {len(cells)}; assigned transcripts: {n_assigned}; "
-          f"cells with <3 transcripts: {int((n_pts < 3).sum())}; multipolygons fixed: {int(multi.sum())}",
+          f"cells with <3 transcripts: {int((n_pts < 3).sum())}; multipolygons fixed: {int(multi.sum())}; holes filled: {int(holes.sum())}",
           file=sys.stderr)
 
 
