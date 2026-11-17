@@ -47,6 +47,7 @@ args:
   - "--hull convex|concave (default concave)"
   - "--concave-ratio <float> (default 0.1; 0 = most concave, 1 = convex)"
   - "--buffer <microns> (default 0.25)"
+  - "--simplify <microns> (default 0.125; 0 = off). Cells whose simplified outline would leave out a transcript keep the unsimplified one"
 authors:
   - "Tong Li"
 maintainers:
