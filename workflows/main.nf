@@ -73,6 +73,9 @@ workflow RESEGMENTATION {
   def ch_stardist_result = channel.empty()
   def ch_instanseg_result = channel.empty()
   def ch_baysor_run_result = channel.empty()
+  // [ val(meta), path(transcript_assignment_csv), path(viz_polygons_geojson) ] for the transcript-based methods,
+  // imported into Xenium Ranger with --transcript-assignment/--viz-polygons to keep their per-transcript assignments.
+  def ch_transcript_assignment = channel.empty()
 
   if ("segger" in selected_method_set) {
     def ch_segger_bundles = ch_method_bundles.filter { meta, _bundle -> meta.segmentation_method == "segger" }
@@ -86,13 +89,19 @@ workflow RESEGMENTATION {
     PROSEG_PRESET_PROSEG2BAYSOR(ch_proseg_bundles, ch_proseg_transcripts)
     ch_proseg_result = PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons
     ch_proseg_sd_zarr = PROSEG_PRESET_PROSEG2BAYSOR.out.proseg_sd_zarr
+    ch_transcript_assignment = ch_transcript_assignment.mix(
+      PROSEG_PRESET_PROSEG2BAYSOR.out.xr_metadata.join(PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons, by: 0)
+    )
   }
 
   if ("baysor_segfree" in selected_method_set) {
     def ch_baysor_segfree_transcripts = ch_method_transcripts.filter { meta, _transcripts -> meta.segmentation_method == "baysor_segfree" }
     def ch_baysor_segfree_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
     BAYSOR_RUN_SEGFREE(ch_baysor_segfree_transcripts, [], ch_baysor_segfree_config, params.baysor_scale ?: 30)
-    ch_baysor_segfree_result = BAYSOR_RUN_SEGFREE.out.segmentation
+    ch_baysor_segfree_result = BAYSOR_RUN_SEGFREE.out.polygons2d
+    ch_transcript_assignment = ch_transcript_assignment.mix(
+      BAYSOR_RUN_SEGFREE.out.segmentation.join(BAYSOR_RUN_SEGFREE.out.polygons2d, by: 0)
+    )
   }
 
   if ("cellpose" in selected_method_set) {
@@ -131,6 +140,9 @@ workflow RESEGMENTATION {
     def ch_baysor_run_config = params.baysor_config ? channel.fromPath(params.baysor_config, checkIfExists: true) : channel.value([])
     BAYSOR_RUN_WITH_PRIOR(ch_baysor_run_transcripts, ch_baysor_run_label_image, ch_baysor_run_config, params.baysor_scale ?: 30)
     ch_baysor_run_result = BAYSOR_RUN_WITH_PRIOR.out.polygons2d
+    ch_transcript_assignment = ch_transcript_assignment.mix(
+      BAYSOR_RUN_WITH_PRIOR.out.segmentation.join(BAYSOR_RUN_WITH_PRIOR.out.polygons2d, by: 0)
+    )
   }
 
   segmentation_result = channel.empty()
@@ -143,8 +155,9 @@ workflow RESEGMENTATION {
     .mix(ch_baysor_run_result)
 
   emit:
-  segmentation_result = segmentation_result // channel: [ val(meta), path(geojson) ]
-  proseg_sd_zarr      = ch_proseg_sd_zarr // channel: [ val(meta), path(*-output.zarr) ]
+  segmentation_result   = segmentation_result // channel: [ val(meta), path(geojson) ]
+  transcript_assignment = ch_transcript_assignment // channel: [ val(meta), path(csv), path(geojson) ]
+  proseg_sd_zarr        = ch_proseg_sd_zarr // channel: [ val(meta), path(*-output.zarr) ]
 }
 
 

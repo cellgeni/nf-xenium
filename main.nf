@@ -8,6 +8,7 @@ include { TANGRAM_RUN                             } from './workflows/tangram.nf
 include { DOTPY_RUN                               } from './workflows/dotpy.nf'
 include { XENIUMRANGER_IMPORT_SEGMENTATION        } from './modules/nf-core/xeniumranger/import-segmentation/main.nf'
 include { GEOJSON_PIXELSTOMICRONS                 } from './modules/local/geojson/pixelstomicrons/main.nf'
+include { GEOJSON_TRANSCRIPTHULLS                 } from './modules/local/geojson/transcripthulls/main.nf'
 include { SPATIALDATA_XENIUMBUNDLE                } from './modules/local/spatialdata/xeniumbundle/main.nf'
 include { SEGTRAQ_QC_BEFORE_RESEG ; SEGTRAQ_QC_AFTER_RESEG ; MULTIQC_BEFORE_RESEG ; MULTIQC_AFTER_RESEG } from './workflows/qc.nf'
 include { MIRRORXENIUM                            } from './modules/local/mirrorxenium/main'
@@ -287,8 +288,37 @@ workflow XENIUM_PIPELINE {
     def segmentation_methods_label = segmentation_methods.join('_')
     def ch_segmentation_methods = channel.fromList(segmentation_methods)
     def run_nuclei_resegmentation = nuclei_segmentation_method != "none"
-    def micron_based_segmentation_methods = ["proseg", "segger"]
+    def micron_based_segmentation_methods = ["proseg", "segger", "baysor_segfree", "baysor_run"]
     def pixel_based_nuclei_segmentation_methods = ["cellpose", "stardist", "instanseg"]
+    // Transcript-based methods are imported into Xenium Ranger with --transcript-assignment/--viz-polygons,
+    // so the per-transcript cell assignments they made are kept instead of being recomputed from 2D polygons.
+    // The resulting bundles have no nucleus boundaries. --xr_transcript_assignment false imports their
+    // polygons with --cells/--nuclei instead, like the image-based methods.
+    def transcript_assignment_methods = ["proseg", "baysor_segfree", "baysor_run"]
+    def xr_transcript_assignment_methods = params.xr_transcript_assignment
+        ? segmentation_methods.findAll { method -> method in transcript_assignment_methods }
+        : []
+    if (xr_transcript_assignment_methods) {
+        log.info("Importing ${xr_transcript_assignment_methods.join(', ')} into Xenium Ranger with --transcript-assignment/--viz-polygons.")
+        if (run_nuclei_resegmentation) {
+            log.warn("--nuclei_segmentation_method ${nuclei_segmentation_method} is not applied to ${xr_transcript_assignment_methods.join(', ')}: Xenium Ranger cannot combine nuclei with transcript assignments. Set --xr_transcript_assignment false to import their polygons with nuclei instead.")
+        }
+        if (params.coordinate_transform) {
+            log.warn("--coordinate_transform is ignored by Xenium Ranger when importing transcript assignments (${xr_transcript_assignment_methods.join(', ')}).")
+        }
+    }
+    // Outlines shown for transcript-assignment imports. Xenium Ranger requires --viz-polygons but counts only
+    // from the CSV, so the segmentation tool's own polygons can disagree with the counts (proseg draws them
+    // around its re-estimated transcript positions). The hulls are rebuilt from each cell's assigned
+    // transcripts at their observed positions, so every counted transcript is drawn inside its cell.
+    def valid_xr_viz_polygons = ["concave_hull", "convex_hull", "segmentation"]
+    def xr_viz_polygons = "${params.xr_viz_polygons}".trim().toLowerCase()
+    if (!(xr_viz_polygons in valid_xr_viz_polygons)) {
+        error("Unknown --xr_viz_polygons '${params.xr_viz_polygons}'. Please choose one of: ${valid_xr_viz_polygons.join(', ')}.")
+    }
+    if (xr_transcript_assignment_methods) {
+        log.info("Xenium Ranger --viz-polygons for ${xr_transcript_assignment_methods.join(', ')}: ${xr_viz_polygons == 'segmentation' ? "the segmentation tool's own polygons" : "${xr_viz_polygons.replace('_', ' ')}s of each cell's assigned transcripts"}.")
+    }
 
     if (segtraq_metrics) {
         log.info("Will run SegTraq QC before resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
@@ -333,9 +363,40 @@ workflow XENIUM_PIPELINE {
             tuple(import_meta.id, import_meta, bundle)
         }
 
-    def ch_cell_segmentation = RESEGMENTATION.out.segmentation_result.map { meta, seg_file ->
-        tuple(meta.id, seg_file)
+    def ch_cell_segmentation = RESEGMENTATION.out.segmentation_result
+        .filter { meta, _seg_file -> !(meta.segmentation_method in xr_transcript_assignment_methods) }
+        .map { meta, seg_file -> tuple(meta.id, seg_file) }
+
+    def ch_transcript_assignment = RESEGMENTATION.out.transcript_assignment
+        .filter { meta, _csv, _polygons -> meta.segmentation_method in xr_transcript_assignment_methods }
+        .map { meta, csv, polygons -> tuple(meta.id, csv, polygons) }
+
+    if (xr_viz_polygons != "segmentation") {
+        def ch_hull_input = ch_original_method_bundles
+            .join(ch_transcript_assignment, by: 0)
+            .map { _key, meta, bundle, csv, _polygons -> tuple(meta, file(csv, checkIfExists: true), file("${bundle}/transcripts.parquet", checkIfExists: true)) }
+        GEOJSON_TRANSCRIPTHULLS(ch_hull_input)
+        ch_transcript_assignment = ch_transcript_assignment
+            .join(GEOJSON_TRANSCRIPTHULLS.out.geojson.map { meta, hulls -> tuple(meta.id, hulls) }, by: 0)
+            .map { key, csv, _polygons, hulls -> tuple(key, csv, hulls) }
     }
+
+    // Transcript assignments: no nuclei, no coordinate transform (Xenium Ranger ignores it in this mode),
+    // and the proseg/Baysor outputs are in transcript (micron) space.
+    def ch_transcript_assignment_for_xenium_ranger = ch_original_method_bundles
+        .join(ch_transcript_assignment, by: 0)
+        .map { _key, meta, bundle, csv, polygons ->
+            tuple(
+                meta,
+                file(bundle, checkIfExists: true),
+                file(csv, checkIfExists: true),
+                file(polygons, checkIfExists: true),
+                [],
+                [],
+                [],
+                "microns",
+            )
+        }
 
     def ch_for_xenium_ranger = ch_original_method_bundles
         .join(ch_cell_segmentation, by: 0)
@@ -402,7 +463,7 @@ workflow XENIUM_PIPELINE {
             params.units ?: units,
         )
     }
-    XENIUMRANGER_IMPORT_SEGMENTATION(ch_for_xenium_ranger)
+    XENIUMRANGER_IMPORT_SEGMENTATION(ch_for_xenium_ranger.mix(ch_transcript_assignment_for_xenium_ranger))
     def ch_resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
 
     if (segtraq_metrics) {
