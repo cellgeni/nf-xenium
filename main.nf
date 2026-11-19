@@ -420,9 +420,9 @@ workflow XENIUM_PIPELINE {
 
         def ch_nuclei_pixels_to_microns_input = ch_unit_branches.convert_nuclei.map { meta, bundle, nuclei_file, seg_file, cell_units, _nuclei_units ->
             def converter_meta = meta + [
-                _xenium_bundle: bundle,
-                _cell_segmentation_file: seg_file,
-                _cell_units: cell_units,
+                xenium_bundle: bundle,
+                cell_segmentation_file: seg_file,
+                cell_units: cell_units,
             ]
             tuple(converter_meta, nuclei_file, file("${bundle}/experiment.xenium", checkIfExists: true))
         }
