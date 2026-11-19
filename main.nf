@@ -146,7 +146,7 @@ output {
         path { meta, f -> f >> "qc/segtraq/after/${methodSampleDir(meta)}/" }
     }
     multiqc_after {
-        path { meta, f -> f >> "qc/multiqc/after/${meta.segmentation_method}/" }
+        path { meta, f -> f >> "qc/multiqc/after/${methodOf(meta)}/" }
     }
     tangram {
         path { meta, f -> f >> "downstream/tangram/${methodSampleDir(meta)}/" }
@@ -290,18 +290,41 @@ workflow XENIUM_PIPELINE {
     def run_nuclei_resegmentation = nuclei_segmentation_method != "none"
     def micron_based_segmentation_methods = ["proseg", "segger", "baysor_segfree", "baysor_run"]
     def pixel_based_nuclei_segmentation_methods = ["cellpose", "stardist", "instanseg"]
-    // Transcript-based methods are imported into Xenium Ranger with --transcript-assignment/--viz-polygons,
-    // so the per-transcript cell assignments they made are kept instead of being recomputed from 2D polygons.
-    // The resulting bundles have no nucleus boundaries. --xr_transcript_assignment false imports their
-    // polygons with --cells/--nuclei instead, like the image-based methods.
+    // How transcript-based methods are imported into Xenium Ranger (--xr_import_mode):
+    //   transcript_assignment: --transcript-assignment/--viz-polygons, keeping the per-transcript cell assignments
+    //                          the tool made instead of recomputing them from 2D polygons. No nucleus boundaries.
+    //   cells:                 their 2D polygons with --cells/--nuclei, like the image-based methods (the import
+    //                          used before transcript assignments were introduced).
+    //   both:                  one bundle per import. The --cells bundle keeps the usual "<sample>_<method>" id
+    //                          and output paths; the transcript-assignment bundle gets a "_ta" suffix.
+    // Image-based methods are always imported with --cells.
     def transcript_assignment_methods = ["proseg", "baysor_segfree", "baysor_run"]
-    def xr_transcript_assignment_methods = params.xr_transcript_assignment
-        ? segmentation_methods.findAll { method -> method in transcript_assignment_methods }
-        : []
+    def valid_xr_import_modes = ["transcript_assignment", "cells", "both"]
+    def xr_import_mode = "${params.xr_import_mode}".trim().toLowerCase()
+    if (params.containsKey('xr_transcript_assignment') && params.xr_transcript_assignment != null) {
+        // Deprecated boolean form of --xr_import_mode.
+        def legacy_ta = params.xr_transcript_assignment instanceof Boolean
+            ? params.xr_transcript_assignment
+            : params.xr_transcript_assignment.toString().trim().toLowerCase() in ["true", "1", "yes", "y"]
+        xr_import_mode = legacy_ta ? "transcript_assignment" : "cells"
+        log.warn("--xr_transcript_assignment is deprecated; use --xr_import_mode ${xr_import_mode} (or 'both').")
+    }
+    if (!(xr_import_mode in valid_xr_import_modes)) {
+        error("Unknown --xr_import_mode '${params.xr_import_mode}'. Please choose one of: ${valid_xr_import_modes.join(', ')}.")
+    }
+    def selected_transcript_methods = segmentation_methods.findAll { method -> method in transcript_assignment_methods }
+    // Methods imported with --transcript-assignment, and transcript-based methods (also) imported with --cells.
+    def xr_transcript_assignment_methods = xr_import_mode in ["transcript_assignment", "both"] ? selected_transcript_methods : []
+    def xr_cells_methods = segmentation_methods.findAll { method -> !(method in transcript_assignment_methods) || xr_import_mode in ["cells", "both"] }
+    // Only in "both" mode do two bundles share a method, so only then do the transcript-assignment ones need a suffix.
+    def xr_ta_suffix = xr_import_mode == "both" ? "_ta" : ""
+    if (selected_transcript_methods) {
+        log.info("Xenium Ranger import mode for ${selected_transcript_methods.join(', ')}: ${xr_import_mode}.")
+    }
     if (xr_transcript_assignment_methods) {
-        log.info("Importing ${xr_transcript_assignment_methods.join(', ')} into Xenium Ranger with --transcript-assignment/--viz-polygons.")
+        log.info("Importing ${xr_transcript_assignment_methods.join(', ')} into Xenium Ranger with --transcript-assignment/--viz-polygons${xr_ta_suffix ? " (bundles suffixed '${xr_ta_suffix}')" : ""}.")
         if (run_nuclei_resegmentation) {
-            log.warn("--nuclei_segmentation_method ${nuclei_segmentation_method} is not applied to ${xr_transcript_assignment_methods.join(', ')}: Xenium Ranger cannot combine nuclei with transcript assignments. Set --xr_transcript_assignment false to import their polygons with nuclei instead.")
+            log.warn("--nuclei_segmentation_method ${nuclei_segmentation_method} is not applied to the transcript-assignment imports of ${xr_transcript_assignment_methods.join(', ')}: Xenium Ranger cannot combine nuclei with transcript assignments.${xr_import_mode == 'both' ? ' Their --cells imports use nuclei as usual.' : ' Set --xr_import_mode cells or both to import their polygons with nuclei.'}")
         }
         if (params.coordinate_transform) {
             log.warn("--coordinate_transform is ignored by Xenium Ranger when importing transcript assignments (${xr_transcript_assignment_methods.join(', ')}).")
@@ -364,7 +387,7 @@ workflow XENIUM_PIPELINE {
         }
 
     def ch_cell_segmentation = RESEGMENTATION.out.segmentation_result
-        .filter { meta, _seg_file -> !(meta.segmentation_method in xr_transcript_assignment_methods) }
+        .filter { meta, _seg_file -> meta.segmentation_method in xr_cells_methods }
         .map { meta, seg_file -> tuple(meta.id, seg_file) }
 
     def ch_transcript_assignment = RESEGMENTATION.out.transcript_assignment
@@ -383,11 +406,16 @@ workflow XENIUM_PIPELINE {
 
     // Transcript assignments: no nuclei, no coordinate transform (Xenium Ranger ignores it in this mode),
     // and the proseg/Baysor outputs are in transcript (micron) space.
+    // method_label names the bundle in output paths, so that in "both" mode it does not collide with the --cells one.
     def ch_transcript_assignment_for_xenium_ranger = ch_original_method_bundles
         .join(ch_transcript_assignment, by: 0)
         .map { _key, meta, bundle, csv, polygons ->
             tuple(
-                meta,
+                meta + [
+                    id: "${meta.id}${xr_ta_suffix}",
+                    method_label: "${meta.segmentation_method}${xr_ta_suffix}",
+                    xr_import: "transcript_assignment",
+                ],
                 file(bundle, checkIfExists: true),
                 file(csv, checkIfExists: true),
                 file(polygons, checkIfExists: true),
@@ -420,9 +448,9 @@ workflow XENIUM_PIPELINE {
 
         def ch_nuclei_pixels_to_microns_input = ch_unit_branches.convert_nuclei.map { meta, bundle, nuclei_file, seg_file, cell_units, _nuclei_units ->
             def converter_meta = meta + [
-                _xenium_bundle: bundle,
-                _cell_segmentation_file: seg_file,
-                _cell_units: cell_units,
+                xenium_bundle: bundle,
+                cell_segmentation_file: seg_file,
+                cell_units: cell_units,
             ]
             tuple(converter_meta, nuclei_file, file("${bundle}/experiment.xenium", checkIfExists: true))
         }
@@ -453,7 +481,7 @@ workflow XENIUM_PIPELINE {
 
     ch_for_xenium_ranger = ch_for_xenium_ranger.map { meta, bundle, nuclei_file, seg_file, units ->
         tuple(
-            meta,
+            meta + [method_label: meta.segmentation_method, xr_import: "cells"],
             file(bundle, checkIfExists: true),
             params.transcript_assignment,
             params.viz_polygons,
@@ -582,8 +610,8 @@ workflow XENIUM_PIPELINE {
     proseg_sd_zarr      = RESEGMENTATION.out.proseg_sd_zarr // channel: [ val(meta), path(*-output.zarr) ]
     nuclei_segmentation = run_nuclei_resegmentation ? NUCLEI_RESEGMENTATION.out.segmentation_result : channel.empty() // channel: [ val(meta), path(geojson) ]
     bundles             = ch_resegmented_bundles.map { meta, bundle ->
-        [sample: meta.sample_id ?: meta.id, method: meta.segmentation_method, nuclei_method: nuclei_segmentation_method, bundle: bundle]
-    } // channel: [ sample, method, nuclei_method, bundle ]
+        [sample: meta.sample_id ?: meta.id, method: methodOf(meta), xr_import: meta.xr_import, nuclei_method: meta.xr_import == "transcript_assignment" ? "none" : nuclei_segmentation_method, bundle: bundle]
+    } // channel: [ sample, method, xr_import, nuclei_method, bundle ]
     segtraq_before      = ch_segtraq_before // channel: [ val(meta), path ]
     multiqc_before      = ch_multiqc_before // channel: [ val(meta), path ]
     segtraq_after       = ch_segtraq_after // channel: [ val(meta), path ]
@@ -765,7 +793,13 @@ def sampleOf(meta) {
     return meta.sample_id ?: meta.id
 }
 
+// Method name used in output paths. After Xenium Ranger import this is method_label, which carries a "_ta"
+// suffix for transcript-assignment bundles in --xr_import_mode both; before it, the segmentation method.
+def methodOf(meta) {
+    return meta.method_label ?: meta.segmentation_method
+}
+
 // "<method>/<sample>" when the meta carries a segmentation method, otherwise just "<sample>"
 def methodSampleDir(meta) {
-    return meta.segmentation_method ? "${meta.segmentation_method}/${sampleOf(meta)}" : "${sampleOf(meta)}"
+    return methodOf(meta) ? "${methodOf(meta)}/${sampleOf(meta)}" : "${sampleOf(meta)}"
 }

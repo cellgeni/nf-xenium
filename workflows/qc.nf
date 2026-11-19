@@ -47,7 +47,7 @@ workflow MULTIQC_AFTER_RESEG {
 
     main:
     MULTIQC_AFTER_XR(
-        ch_resegmented_bundles.map { meta, out -> tuple([id: "multiqc_after_xr_${meta.segmentation_method}", segmentation_method: meta.segmentation_method], out) }.groupTuple(by: 0).map { meta, files -> tuple(meta, files, [], [], [], []) }
+        ch_resegmented_bundles.map { meta, out -> tuple([id: "multiqc_after_xr_${meta.method_label ?: meta.segmentation_method}", segmentation_method: meta.segmentation_method, method_label: meta.method_label ?: meta.segmentation_method], out) }.groupTuple(by: 0).map { meta, files -> tuple(meta, files, [], [], [], []) }
     )
 
     emit:
