@@ -298,7 +298,7 @@ workflow XENIUM_PIPELINE {
     //   both:                  one bundle per import. The --cells bundle keeps the usual "<sample>_<method>" id
     //                          and output paths; the transcript-assignment bundle gets a "_ta" suffix.
     // Image-based methods are always imported with --cells.
-    def transcript_assignment_methods = ["proseg", "baysor_segfree", "baysor_run"]
+    def transcript_assignment_methods = ["proseg", "segger", "baysor_segfree", "baysor_run"]
     def valid_xr_import_modes = ["transcript_assignment", "cells", "both"]
     def xr_import_mode = "${params.xr_import_mode}".trim().toLowerCase()
     if (params.containsKey('xr_transcript_assignment') && params.xr_transcript_assignment != null) {
@@ -405,7 +405,7 @@ workflow XENIUM_PIPELINE {
     }
 
     // Transcript assignments: no nuclei, no coordinate transform (Xenium Ranger ignores it in this mode),
-    // and the proseg/Baysor outputs are in transcript (micron) space.
+    // and the proseg/segger/Baysor outputs are in transcript (micron) space.
     // method_label names the bundle in output paths, so that in "both" mode it does not collide with the --cells one.
     def ch_transcript_assignment_for_xenium_ranger = ch_original_method_bundles
         .join(ch_transcript_assignment, by: 0)
