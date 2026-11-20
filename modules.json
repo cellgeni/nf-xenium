@@ -10,11 +10,6 @@
             "git_sha": "de87993b45aacb3eda084d149c414bcc8878c60f",
             "installed_by": ["modules"]
           },
-          "geojson/fromxeniumzarr": {
-            "branch": "develop",
-            "git_sha": "4ee384db9a80e9a25d8df1579643e1c06270e9da",
-            "installed_by": ["_", "c", "d", "e", "g", "i", "p", "r", "s", "t"]
-          },
           "imaging/cellpose": {
             "branch": "develop",
             "git_sha": "63393c7696729b85d7003003119711b222da70f9",
@@ -67,22 +62,12 @@
           },
           "segger/export": {
             "branch": "develop",
-            "git_sha": "c2c64e57e300d3d21d69c72dc6f72b8cd8620820",
-            "installed_by": ["segger_predict"]
-          },
-          "segger/exportgeojson": {
-            "branch": "develop",
-            "git_sha": "7d85aad8ed4d9463e079644c9accbdc429bf86d6",
+            "git_sha": "ba52fab1d652c01a6417b8ecaf6488c33e21da1c",
             "installed_by": ["segger_predict"]
           },
           "segger/segment": {
             "branch": "develop",
-            "git_sha": "c2c64e57e300d3d21d69c72dc6f72b8cd8620820",
-            "installed_by": ["segger_predict"]
-          },
-          "segger/xeniumbundle": {
-            "branch": "develop",
-            "git_sha": "032effa308052afd904a20befe17408f32f6d0c6",
+            "git_sha": "ba52fab1d652c01a6417b8ecaf6488c33e21da1c",
             "installed_by": ["segger_predict"]
           },
           "segtraq/qc": {
@@ -142,7 +127,7 @@
           },
           "segger_predict": {
             "branch": "develop",
-            "git_sha": "4ee384db9a80e9a25d8df1579643e1c06270e9da",
+            "git_sha": "ba52fab1d652c01a6417b8ecaf6488c33e21da1c",
             "installed_by": ["subworkflows"]
           },
           "segtraq_qc": {
