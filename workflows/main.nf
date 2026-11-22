@@ -81,6 +81,9 @@ workflow RESEGMENTATION {
     def ch_segger_bundles = ch_method_bundles.filter { meta, _bundle -> meta.segmentation_method == "segger" }
     SEGGER_PREDICT(ch_segger_bundles)
     ch_segger_result = SEGGER_PREDICT.out.geojson
+    ch_transcript_assignment = ch_transcript_assignment.mix(
+      SEGGER_PREDICT.out.transcript_assignment.join(SEGGER_PREDICT.out.geojson, by: 0)
+    )
   }
 
   if ("proseg" in selected_method_set) {
