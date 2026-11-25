@@ -18,7 +18,7 @@ import argparse
 import json
 import sys
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 CHUNK_POINTS = 20_000_000
 
 
@@ -105,10 +105,11 @@ def main():
         del hulls
         if args.simplify > 0:
             simplified = shapely.simplify(buffered, args.simplify, preserve_topology=True)
-            # Keep the unsimplified outline for any cell whose simplified one leaves out a transcript.
+            # Keep the unsimplified outline for any cell whose simplified one leaves out a transcript,
+            # or is invalid (simplifying a spiky concave hull can make it self-touch, which set_precision rejects).
             shapely.prepare(simplified)
             covered = shapely.covers(simplified[idx], shapely.points(coords[p0:p1]))
-            lost = np.unique(idx[~covered])
+            lost = np.unique(np.concatenate([idx[~covered], np.flatnonzero(~shapely.is_valid(simplified))]))
             simplified[lost] = buffered[lost]
             n_unsimplified += len(lost)
             buffered = simplified
@@ -117,7 +118,7 @@ def main():
         del buffered
     del coords
     outlines = np.concatenate(outlines)
-    outlines = shapely.set_precision(outlines, 1e-3)
+    outlines = shapely.set_precision(shapely.make_valid(outlines), 1e-3)
     # Xenium Ranger rejects multipolygons; a positive buffer of a hull is always one polygon, but guard anyway.
     multi = shapely.get_type_id(outlines) != shapely.GeometryType.POLYGON
     outlines[multi] = shapely.convex_hull(outlines[multi])
