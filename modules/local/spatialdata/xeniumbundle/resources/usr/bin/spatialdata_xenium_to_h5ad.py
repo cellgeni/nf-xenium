@@ -100,6 +100,32 @@ def _prepare_xenium_bundle(input_path, kwargs):
     return sanitized_path, temp_dir
 
 
+def _handle_single_polygon_set(input_path, kwargs):
+    """Xenium Ranger --transcript-assignment imports write cells.zarr.zip with only the cell polygon set
+    (polygon_sets/0, no nuclei), but spatialdata-io always reads polygon_sets/0 (nuclei) and /1 (cells).
+    Skip the missing index mapping and the label/nucleus elements that would need it."""
+    try:
+        import zarr
+    except ImportError:
+        return
+    cells_zarr = input_path / "cells.zarr.zip"
+    if not cells_zarr.exists():
+        return
+    group = zarr.open(zarr.storage.ZipStore(cells_zarr, read_only=True), mode="r")
+    if "polygon_sets" not in group or "1" in group["polygon_sets"]:
+        return
+
+    from spatialdata_io.readers import xenium as sdio_xenium
+
+    sdio_xenium._XeniumCells.get_indices_mapping = lambda self, mask_index: None
+    for reader_flag in ("cells_labels", "nucleus_labels", "nucleus_boundaries"):
+        kwargs[reader_flag] = False
+    LOGGER.warning(
+        "cells.zarr.zip has a single polygon set (transcript-assignment import): "
+        "reading without cell/nucleus labels and nucleus boundaries."
+    )
+
+
 def _get_table(sdata, table_name):
     tables = getattr(sdata, "tables", {})
     if table_name:
@@ -137,7 +163,7 @@ def main(argv=None):
     parser.add_argument("--overwrite", action="store_true", help="Overwrite zarr output.")
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument(
-        "--version", action="version", version="spatialdata_xenium_to_h5ad.py 0.1.0"
+        "--version", action="version", version="spatialdata_xenium_to_h5ad.py 0.1.1"
     )
     args = parser.parse_args(argv)
 
@@ -155,6 +181,7 @@ def main(argv=None):
     temp_bundle = None
     try:
         bundle, temp_bundle = _prepare_xenium_bundle(bundle, kwargs)
+        _handle_single_polygon_set(bundle, kwargs)
         LOGGER.info("Reading Xenium bundle: %s", bundle)
         sdata = sdio.xenium(str(bundle), **kwargs)
         adata = _get_table(sdata, args.table_name).copy()
