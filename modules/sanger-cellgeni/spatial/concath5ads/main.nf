@@ -3,7 +3,7 @@ process SPATIAL_CONCATH5ADS {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "${workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container
+    container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
         ? 'quay.io/cellgeni/scraft:latest'
         : 'quay.io/cellgeni/scraft:latest'}"
 
@@ -13,9 +13,6 @@ process SPATIAL_CONCATH5ADS {
     output:
     tuple val(meta), path("${prefix}_concatenated.h5ad"), emit: concatenated_h5ad
     path "versions.yml", emit: versions
-
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

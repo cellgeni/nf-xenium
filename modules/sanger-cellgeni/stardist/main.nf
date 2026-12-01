@@ -3,7 +3,7 @@ process STARDIST {
     label 'process_medium'
 
     // conda "${moduleDir}/environment.yml"
-    container "${workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container
+    container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
         ? 'quay.io/cellgeni/stardist:0.9.2-tileprocessor-0.2.1'
         : 'quay.io/cellgeni/stardist:0.9.2-tileprocessor-0.2.1'}"
 
@@ -13,9 +13,6 @@ process STARDIST {
     output:
     tuple val(meta), path("${output_name}"), emit: geojson
     tuple val("${task.process}"), val('stardist'), eval("stardist_full_image_helper.py version"), topic: versions, emit: versions_stardist
-
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''
