@@ -2,7 +2,9 @@ process SPATIAL_NICHECOMPASSANALYSIS {
     tag "${meta.id}"
     label 'process_high'
 
-    container "quay.io/cellgeni/nichecompass:0.3.1"
+    container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
+        ? 'quay.io/cellgeni/nichecompass:0.3.1'
+        : 'quay.io/cellgeni/nichecompass:0.3.1'}"
 
     stageInMode 'copy'
 
@@ -13,9 +15,6 @@ process SPATIAL_NICHECOMPASSANALYSIS {
     tuple val(meta), path("${out_dir}"), emit: nichecompass_dir
     tuple val(meta), path("${out_dir}_analysis.ipynb"), emit: notebook
     path "versions.yml", emit: versions
-
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

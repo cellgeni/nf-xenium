@@ -2,7 +2,9 @@ process TANGRAM {
     tag "${meta.id}"
     label params.tangram_use_gpu ? 'process_gpu' : 'process_normal'
 
-    container "quay.io/cellgeni/tangram:1.0.4"
+    container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
+        ? 'quay.io/cellgeni/tangram:1.0.4'
+        : 'quay.io/cellgeni/tangram:1.0.4'}"
 
     input:
     tuple val(meta), path(sc_data), path(sp_data), path(markers)
@@ -14,9 +16,6 @@ process TANGRAM {
     tuple val(meta), path("figures/*.png"), optional: true, emit: figures
     tuple val(meta), path("tangram.log"), emit: log
     tuple val("${task.process}"), val('tangram'), eval('python3 -c "import tangram; print(tangram.__version__)"'), topic: versions, emit: versions
-
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

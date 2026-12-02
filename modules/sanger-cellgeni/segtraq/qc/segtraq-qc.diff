@@ -1,0 +1,18 @@
+Changes in component 'sanger-cellgeni/segtraq/qc'
+'modules/sanger-cellgeni/segtraq/qc/environment.yml' is unchanged
+'modules/sanger-cellgeni/segtraq/qc/meta.yml' is unchanged
+Changes in 'segtraq/qc/main.nf':
+--- modules/sanger-cellgeni/segtraq/qc/main.nf
++++ modules/sanger-cellgeni/segtraq/qc/main.nf
+@@ -30,7 +30,7 @@
+ 
+     cat <<-END_VERSIONS > versions.yml
+     "${task.process}":
+-        segtraq: \$(uv pip show segtraq | grep "^Version" | sed 's/Version: //')
++        segtraq: \$(python3 -c "import importlib.metadata as m; print(m.version('segtraq'))")
+         segtraq_qc: \$(python3 ${moduleDir}/resources/usr/bin/segtraq_qc.py --version)
+     END_VERSIONS
+     """
+
+'modules/sanger-cellgeni/segtraq/qc/resources/usr/bin/segtraq_qc.py' is unchanged
+************************************************************
