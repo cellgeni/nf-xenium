@@ -4,7 +4,7 @@ process SPATIAL_TERRA {
 
     conda "${moduleDir}/environment.yml"
     // ? '/nfs/cellgeni/singularity/images/terra.sif'
-    container "${workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container
+    container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
         ? 'quay.io/cellgeni/terra:0.1.13'
         : 'quay.io/cellgeni/terra:0.1.13'}"
 
@@ -15,9 +15,6 @@ process SPATIAL_TERRA {
     tuple val(meta), path("${out_folder}/${baseName}_processed.h5ad"), emit: processed_anndata
     tuple val(meta), path("${out_folder}/${baseName}_tokenized_data/*"), emit: tokenized_data, optional: true
     path "versions.yml", emit: versions
-
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

@@ -2,7 +2,9 @@ process DOTPY {
     tag "${meta.id}"
     label params.dotpy_use_gpu ? 'process_gpu' : 'process_normal'
 
-    container "quay.io/cellgeni/dotpy:latest"
+    container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
+        ? 'quay.io/cellgeni/dotpy:latest'
+        : 'quay.io/cellgeni/dotpy:latest'}"
 
     input:
     tuple val(meta), path(sc_adata), path(sp_adata)
@@ -11,9 +13,6 @@ process DOTPY {
     tuple val(meta), path("*_weights.csv"), emit: weights
     tuple val(meta), path("*_annotations.csv"), emit: annotations
     tuple val("${task.process}"), val('dotpy'), eval('python -c "import dotpy; print(dotpy.__version__)"'), topic: versions, emit: versions_dotpy
-
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

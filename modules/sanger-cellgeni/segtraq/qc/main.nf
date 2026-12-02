@@ -2,7 +2,9 @@ process SEGTRAQ_QC {
     tag "${meta.id}"
     label 'process_high'
 
-    container "quay.io/cellgeni/segtraq:0.0.4"
+    container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
+        ? 'quay.io/cellgeni/segtraq:0.0.4'
+        : 'quay.io/cellgeni/segtraq:0.0.4'}"
 
     input:
     tuple val(meta), path(xenium_dir), val(metrics)
@@ -15,9 +17,6 @@ process SEGTRAQ_QC {
     tuple val(meta), path("${prefix}_region_similarity_obs.csv"), emit: region_similarity_obs, optional: true
     tuple val(meta), path("${prefix}_volume_similarity_obs.csv"), emit: volume_obs, optional: true
     path "versions.yml", emit: versions
-
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''
