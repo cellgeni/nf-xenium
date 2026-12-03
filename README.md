@@ -335,3 +335,32 @@ nf-test test modules/nf-core/proseg/proseg/tests/main.nf.test
 The repository contains local modules under `modules/local`, Sanger CellGenI
 modules under `modules/sanger-cellgeni`, and nf-core modules under
 `modules/nf-core`.
+
+## Citation
+
+If you use nf-xenium, please cite it and the tools it runs. See
+[CITATION.cff](CITATION.cff) for the full list of references.
+
+## Acknowledgements
+
+Some local modules and one subworkflow are copied or adapted from
+[nf-core/spatialaxe](https://github.com/nf-core/spatialaxe)
+([doi:10.5281/zenodo.20733817](https://doi.org/10.5281/zenodo.20733817)),
+developed by Sameesh Kher, Dongze He, Florian Heyl and the nf-core/spatialaxe
+team. Each file names its upstream source in a header comment.
+
+| nf-xenium file | nf-core/spatialaxe source |
+| --- | --- |
+| `modules/local/baysor/run/main.nf` | `modules/local/baysor/run/main.nf` |
+| `modules/local/segger/Dockerfile` | `modules/local/segger/Dockerfile` |
+| `modules/local/segger/create_dataset/` (`main.nf`, `meta.yml`) | `modules/local/segger/create_dataset/` |
+| `modules/local/segger/train/` (`main.nf`, `meta.yml`) | `modules/local/segger/train/` |
+| `modules/local/segger/predict/` (`main.nf`, `meta.yml`) | `modules/local/segger/predict/` |
+| `modules/local/segger/togeojson/meta.yml` | `modules/local/segger/predict/meta.yml` |
+| `modules/local/spatialconverter/parquet_to_csv/main.nf` | `modules/local/spatialconverter/parquet_to_csv/main.nf` |
+| `modules/local/spatialconverter/parquet_to_csv/templates/parquet_to_csv.py` | `modules/local/utility/spatialconverter/parquet_to_csv/templates/parquet_to_csv.py` |
+| `subworkflows/local/proseg_subprocess.nf` | `subworkflows/local/proseg_preset_proseg2baysor/main.nf` |
+
+nf-core/spatialaxe is distributed under the MIT License, Copyright (c) The
+nf-core/spatialaxe team. Its license text is the same as this repository's
+[LICENSE](LICENSE), and it applies to the files above.

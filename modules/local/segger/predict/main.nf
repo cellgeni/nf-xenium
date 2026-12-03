@@ -1,3 +1,6 @@
+// Adapted from nf-core/spatialaxe (https://github.com/nf-core/spatialaxe), modules/local/segger/predict/main.nf
+// Copyright (c) The nf-core/spatialaxe team. MIT License; see Acknowledgements in README.md.
+
 process SEGGER_PREDICT {
     tag "${meta.id}"
     cache true

@@ -1,6 +1,8 @@
 #!/usr/bin/env nextflow
 //
-// adopted from https://github.com/cellgeni/spatialxe/blob/dev/subworkflows/local/proseg_preset_proseg2baysor/main.nf
+// Adapted from nf-core/spatialaxe (https://github.com/nf-core/spatialaxe), subworkflows/local/proseg_preset_proseg2baysor/main.nf,
+// via the cellgeni/spatialxe fork (dev branch).
+// Copyright (c) The nf-core/spatialaxe team. MIT License; see Acknowledgements in README.md.
 // Runs proseg for the xenium format and proseg2baysor to generate cell ploygons
 //
 

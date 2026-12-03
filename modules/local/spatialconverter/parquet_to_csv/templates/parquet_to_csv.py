@@ -1,4 +1,7 @@
 #!/usr/bin/env python
+# Copied from nf-core/spatialaxe (https://github.com/nf-core/spatialaxe),
+# modules/local/utility/spatialconverter/parquet_to_csv/templates/parquet_to_csv.py
+# Copyright (c) The nf-core/spatialaxe team. MIT License; see Acknowledgements in README.md.
 
 import pandas as pd
 from pathlib import Path

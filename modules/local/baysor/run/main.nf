@@ -1,5 +1,6 @@
-// Copied from https://github.com/cellgeni/spatialxe (dev branch, modules/local/baysor/run/main.nf)
-// Authors: Sameesh Kher and the CellGenIT team (Wellcome Sanger Institute)
+// Adapted from nf-core/spatialaxe (https://github.com/nf-core/spatialaxe), modules/local/baysor/run/main.nf,
+// via the cellgeni/spatialxe fork (dev branch).
+// Copyright (c) The nf-core/spatialaxe team. MIT License; see Acknowledgements in README.md.
 
 process BAYSOR_RUN {
     tag "${meta.id}"

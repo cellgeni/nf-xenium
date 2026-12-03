@@ -1,3 +1,5 @@
+# Copied from nf-core/spatialaxe (https://github.com/nf-core/spatialaxe), modules/local/segger/Dockerfile
+# Copyright (c) The nf-core/spatialaxe team. MIT License; see Acknowledgements in README.md.
 # Base image with CUDA 12.1 runtime and cuDNN
 FROM nvidia/cuda:12.1.1-cudnn8-runtime-ubuntu22.04
 

@@ -1,3 +1,6 @@
+// Adapted from nf-core/spatialaxe (https://github.com/nf-core/spatialaxe), modules/local/spatialconverter/parquet_to_csv/main.nf
+// Copyright (c) The nf-core/spatialaxe team. MIT License; see Acknowledgements in README.md.
+
 process PARQUET_TO_CSV {
     tag "${meta.id}"
     label 'process_low'

@@ -1,3 +1,5 @@
+# Copied from nf-core/spatialaxe (https://github.com/nf-core/spatialaxe), modules/local/segger/create_dataset/meta.yml
+# Copyright (c) The nf-core/spatialaxe team. MIT License; see Acknowledgements in README.md.
 name: "segger_create_dataset"
 description: Create a segger compatible dataset to speed up training and prediction of cell segmentations.
 keywords:
