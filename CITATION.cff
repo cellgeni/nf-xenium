@@ -193,7 +193,7 @@ references:
     issue: 1
     start: 100
     end: 106
-    year: 2020
+    year: 2021
     doi: "10.1038/s41592-020-01018-x"
   - type: conference-paper
     title: "Cell Detection with Star-Convex Polygons"
