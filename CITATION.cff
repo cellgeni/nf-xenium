@@ -455,7 +455,7 @@ references:
     issue: 1
     start: 58
     end: 62
-    year: 2024
+    year: 2025
     doi: "10.1038/s41592-024-02212-x"
   - type: software
     title: "spatialdata-io"
