@@ -6,7 +6,8 @@
 #   XENIUM_BUNDLE - path to the Xenium output bundle directory
 #   NUCLEI        - path to the nuclei segmentation TIFF
 
-source "$(dirname "$0")/../scripts/common_env.sh"
+# nextflow.config loads nf-prov 1.8.0, which needs Nextflow >= 26.10
+export NXF_VER=26.10.7
 
 : "${SAMPLE_ID:?Please set SAMPLE_ID}"
 : "${XENIUM_BUNDLE:?Please set XENIUM_BUNDLE to the Xenium output bundle directory}"

@@ -7,7 +7,7 @@ TERRA.
 
 ## Requirements
 
-- Nextflow
+- Nextflow >= 26.10 (required by the nf-prov plugin; older versions stop at launch)
 - Docker or Singularity/Apptainer
 - Access to the input Xenium output bundle paths listed in your manifest or
   passed with `--xenium_bundle`
@@ -229,6 +229,56 @@ directory in the launch directory:
 
 `bundles.csv` can be used to build manifests for downstream steps. Nextflow work
 files are written to the default `work` directory unless `-w` is set.
+
+### Provenance and BioImage Archive submission
+
+Add `-profile prov` to record provenance. When the run succeeds,
+[nf-prov](https://github.com/nextflow-io/nf-prov) writes a Workflow Run RO-Crate at
+`<out_dir>/ro-crate-metadata.json`. It also writes `provenance/bco.json` and the
+trace, timeline and report under `<out_dir>/provenance/`. A failed run writes no
+crate. If you forgot the profile, rerun with `-resume -profile prov`: cached tasks
+are recorded too.
+
+The `prov` profile also copies published outputs instead of symlinking them into
+`work/`, so they survive cleaning `work/`. This uses more disk space.
+
+To record who ran the pipeline, pass a personal config with `-c`. If you set
+`organization`, set `agent` too, otherwise nf-prov 1.8.0 fails to write the crate.
+
+```groovy
+prov.formats.wrroc.agent.name        = 'Jane Doe'
+prov.formats.wrroc.agent.orcid       = 'https://orcid.org/0000-0000-0000-0000'
+prov.formats.wrroc.organization.name = 'Wellcome Sanger Institute'
+prov.formats.wrroc.organization.ror  = 'https://ror.org/05cy4wa09'
+```
+
+The converter below then fills in the contributor automatically.
+
+`bin/wrroc_to_bia.py` converts that crate into a
+[BioImage Archive submission RO-Crate](https://github.com/BioImage-Archive/bia-ro-crate-validator)
+(profile `bia-submission-v0`). Copy
+[assets/bia/bia_metadata_template.yaml](assets/bia/bia_metadata_template.yaml),
+fill in the study, contributors and biosample, then run:
+
+```bash
+bin/wrroc_to_bia.py <out_dir> -m bia_metadata.yaml -o <out_dir>_bia
+bia-ro-crate validate <out_dir>_bia --profile bia-submission-v0
+```
+
+The submission folder contains `ro-crate-metadata.json`, `file_list.tsv` and
+symlinks to the listed files (`--link copy|hardlink|none` to change this). The
+script sorts the files into these datasets:
+
+- Xenium morphology images: kept once per sample, since they are identical
+  across methods.
+- Registered H&E images.
+- One annotation dataset per segmentation method. Each file is linked to the
+  morphology image it was segmented from.
+- The workflow provenance.
+
+Instrument, panel, preservation and organism are read from `experiment.xenium`.
+Transcripts, matrices, QC and downstream outputs are left out unless you pass
+`--include-other`. Use `--exclude GLOB` to drop more files.
 
 ## FAQ
 

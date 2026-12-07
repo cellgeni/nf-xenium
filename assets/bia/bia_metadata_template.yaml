@@ -1,0 +1,85 @@
+# Study-level metadata for bin/wrroc_to_bia.py.
+#
+# The Workflow Run RO-Crate written by nf-prov describes *how* the data were made
+# (workflow, tasks, parameters, outputs). The BioImage Archive also needs to know
+# *what* the data are and *who* made them; that is what this file provides.
+#
+# Anything marked "derived" is filled in from the run (the WRROC and each bundle's
+# experiment.xenium) when you leave it out. Keys you set here always win.
+# Fields marked REQUIRED have no safe default: the converter stops if they are
+# missing (use --allow-placeholders to draft a crate with "TODO" values instead).
+
+study:
+  title: ""                    # REQUIRED
+  description: ""              # REQUIRED
+  accession_id: ""             # REQUIRED: your own identifier for this submission
+  # Only CC0 or CC BY 4.0 are accepted by the BIA. Derived from prov.formats.wrroc.license if set.
+  license: https://creativecommons.org/licenses/by/4.0/
+  # date_published: 2026-12-31 # derived: the end date of the workflow run
+  keywords: [spatial transcriptomics, Xenium, in situ transcriptomics, cell segmentation]
+  # acknowledgement: ""
+  # funding_statement: ""
+
+# REQUIRED: at least one, unless the run set prov.formats.wrroc.agent (in a -c config):
+# that person, and their organization, is used when this list is empty.
+contributors:
+  - name: ""
+    # orcid: https://orcid.org/0000-0000-0000-0000
+    # email: someone@example.org
+    roles: [submitter]
+    affiliations:
+      - name: Wellcome Sanger Institute
+        ror: https://ror.org/05cy4wa09
+        # address: ""
+
+# publications:
+#   - title: ""
+#     doi: https://doi.org/...
+#     pubmed_id: ""
+#     authors: "Author A, Author B"
+#     year: 2026
+
+# One entry per distinct biological sample. With a single entry it applies to every
+# Xenium sample in the run; with several, list the Xenium sample ids (bundle
+# folder names / --sample_id) each one covers.
+biosamples:
+  - name: ""                   # REQUIRED, e.g. "Human glioblastoma"
+    description: ""            # REQUIRED
+    # organism is derived from panel_organism in experiment.xenium (Human/Mouse)
+    # organism:
+    #   scientific_name: Homo sapiens
+    #   common_name: human
+    #   ncbi_taxon: 9606
+    # samples: [AT10-BRA-5-FO-1-S45-B1]
+    # experimental_variables: []
+    # extrinsic_variables: []
+    # intrinsic_variables: []
+
+# Optional overrides. Defaults are derived from experiment.xenium.
+# specimen_preparation:
+#   xenium: {name: "", description: ""}
+#   he: {name: "", description: ""}
+# image_acquisition:
+#   xenium:
+#     name: ""
+#     description: ""
+#     instrument: ""
+#     imaging_method_names: [fluorescence microscopy]
+#     fbbi_ids: [http://purl.obolibrary.org/obo/FBbi_00000246]
+#   he:
+#     name: ""
+#     description: ""
+#     instrument: ""            # REQUIRED when registered H&E images are present
+#     imaging_method_names: [bright-field microscopy]
+#     fbbi_ids: [http://purl.obolibrary.org/obo/FBbi_00000243]
+
+# Optional per-method overrides, keyed by the method folder name in the outputs
+# (e.g. proseg, proseg_ta, nuclei_cellpose).
+# annotation_methods:
+#   proseg:
+#     name: ""
+#     description: ""
+#     criteria: ""
+#     coverage: ""
+#     method_type: [segmentation_mask, geometrical_annotations]
+#     source_indicator: ""
