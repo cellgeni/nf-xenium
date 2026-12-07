@@ -12,6 +12,9 @@
 
 source "$(dirname "$0")/../scripts/common_env.sh"
 
+# nextflow.config loads nf-prov 1.8.0, which needs Nextflow >= 26.10
+export NXF_VER=26.10.7
+
 : "${BUNDLE:?Please set BUNDLE to the Xenium output bundle directory}"
 : "${REF_H5AD:?Please set REF_H5AD to the reference scRNA-seq H5AD file}"
 : "${OUT_DIR:?Please set OUT_DIR to the desired output directory}"
