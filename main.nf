@@ -10,6 +10,8 @@ include { XENIUMRANGER_IMPORT_SEGMENTATION        } from './modules/nf-core/xeni
 include { GEOJSON_PIXELSTOMICRONS                 } from './modules/local/geojson/pixelstomicrons/main.nf'
 include { GEOJSON_TRANSCRIPTHULLS                 } from './modules/local/geojson/transcripthulls/main.nf'
 include { SPATIALDATA_XENIUMBUNDLE                } from './modules/local/spatialdata/xeniumbundle/main.nf'
+include { SPATIALDATA_FROMSEGMENTATION            } from './modules/local/spatialdata/fromsegmentation/main.nf'
+include { GEOJSON_PIXELSTOMICRONS as GEOJSON_CELLS_PIXELSTOMICRONS } from './modules/local/geojson/pixelstomicrons/main.nf'
 include { SEGTRAQ_QC_BEFORE_RESEG ; SEGTRAQ_QC_AFTER_RESEG ; MULTIQC_BEFORE_RESEG ; MULTIQC_AFTER_RESEG } from './workflows/qc.nf'
 include { MIRRORXENIUM                            } from './modules/local/mirrorxenium/main'
 include { XENIUM_BUNDLE_INPUTS                    } from './workflows/xenium_bundle_inputs.nf'
@@ -32,6 +34,7 @@ workflow {
     def ch_proseg_sd_zarr = channel.empty()
     def ch_nuclei_segmentation = channel.empty()
     def ch_bundles = channel.empty()
+    def ch_spatialdata = channel.empty()
     def ch_segtraq_before = channel.empty()
     def ch_multiqc_before = channel.empty()
     def ch_segtraq_after = channel.empty()
@@ -51,6 +54,7 @@ workflow {
         ch_proseg_sd_zarr = XENIUM_PIPELINE.out.proseg_sd_zarr
         ch_nuclei_segmentation = XENIUM_PIPELINE.out.nuclei_segmentation
         ch_bundles = XENIUM_PIPELINE.out.bundles
+        ch_spatialdata = XENIUM_PIPELINE.out.spatialdata
         ch_segtraq_before = XENIUM_PIPELINE.out.segtraq_before
         ch_multiqc_before = XENIUM_PIPELINE.out.multiqc_before
         ch_segtraq_after = XENIUM_PIPELINE.out.segtraq_after
@@ -103,6 +107,7 @@ workflow {
     proseg_sd_zarr      = ch_proseg_sd_zarr
     nuclei_segmentation = ch_nuclei_segmentation
     bundles             = ch_bundles
+    spatialdata         = ch_spatialdata
     segtraq_before      = ch_segtraq_before
     multiqc_before      = ch_multiqc_before
     segtraq_after       = ch_segtraq_after
@@ -133,6 +138,17 @@ output {
         path { row -> row.bundle >> "bundles/${row.sample}/${row.method}" }
         index {
             path 'bundles.csv'
+            header true
+        }
+    }
+    // --import_method spatialdata: one SpatialData zarr (and its table as h5ad) per sample and method
+    spatialdata {
+        path { row ->
+            row.zarr >> "spatialdata/${row.method}/${row.sample}/"
+            row.h5ad >> "spatialdata/${row.method}/${row.sample}/"
+        }
+        index {
+            path 'spatialdata.csv'
             header true
         }
     }
@@ -290,7 +306,19 @@ workflow XENIUM_PIPELINE {
     def run_nuclei_resegmentation = nuclei_segmentation_method != "none"
     def micron_based_segmentation_methods = ["proseg", "segger", "baysor_segfree", "baysor_run"]
     def pixel_based_nuclei_segmentation_methods = ["cellpose", "stardist", "instanseg"]
-    // How transcript-based methods are imported into Xenium Ranger (--xr_import_mode):
+    // Where segmentation results go (--import_method):
+    //   xeniumranger: imported into each Xenium bundle with `xeniumranger import-segmentation` (one new bundle each).
+    //   spatialdata:  no Xenium Ranger. SPATIALDATA_FROMSEGMENTATION assigns the bundle's transcripts to the new
+    //                 cells and writes a SpatialData zarr (plus its table as h5ad). --xr_import_mode and
+    //                 --xr_viz_polygons below choose between, and shape, the two forms in the same way.
+    def valid_import_methods = ["xeniumranger", "spatialdata"]
+    def import_method = "${params.import_method}".trim().toLowerCase()
+    if (!(import_method in valid_import_methods)) {
+        error("Unknown --import_method '${params.import_method}'. Please choose one of: ${valid_import_methods.join(', ')}.")
+    }
+    def use_spatialdata_import = import_method == "spatialdata"
+    def import_target = use_spatialdata_import ? "SpatialData" : "Xenium Ranger"
+    // How transcript-based methods are imported into Xenium Ranger or SpatialData (--xr_import_mode):
     //   transcript_assignment: --transcript-assignment/--viz-polygons, keeping the per-transcript cell assignments
     //                          the tool made instead of recomputing them from 2D polygons. No nucleus boundaries.
     //   cells:                 their 2D polygons with --cells/--nuclei, like the image-based methods (the import
@@ -298,6 +326,8 @@ workflow XENIUM_PIPELINE {
     //   both:                  one bundle per import. The --cells bundle keeps the usual "<sample>_<method>" id
     //                          and output paths; the transcript-assignment bundle gets a "_ta" suffix.
     // Image-based methods are always imported with --cells.
+    // With --import_method spatialdata, "transcript_assignment" counts each cell's transcripts from the tool's
+    // assignment CSV and "cells" assigns transcripts to the 2D polygons that contain them.
     def transcript_assignment_methods = ["proseg", "segger", "baysor_segfree", "baysor_run"]
     def valid_xr_import_modes = ["transcript_assignment", "cells", "both"]
     def xr_import_mode = "${params.xr_import_mode}".trim().toLowerCase()
@@ -318,10 +348,22 @@ workflow XENIUM_PIPELINE {
     def xr_cells_methods = segmentation_methods.findAll { method -> !(method in transcript_assignment_methods) || xr_import_mode in ["cells", "both"] }
     // Only in "both" mode do two bundles share a method, so only then do the transcript-assignment ones need a suffix.
     def xr_ta_suffix = xr_import_mode == "both" ? "_ta" : ""
+    log.info("Importing segmentation results with --import_method ${import_method}${use_spatialdata_import ? ' (SpatialData objects; Xenium Ranger is not run)' : ''}.")
     if (selected_transcript_methods) {
-        log.info("Xenium Ranger import mode for ${selected_transcript_methods.join(', ')}: ${xr_import_mode}.")
+        log.info("${import_target} import mode for ${selected_transcript_methods.join(', ')}: ${xr_import_mode}.")
     }
-    if (xr_transcript_assignment_methods) {
+    if (use_spatialdata_import) {
+        if (xr_transcript_assignment_methods) {
+            log.info("Building SpatialData for ${xr_transcript_assignment_methods.join(', ')} from their transcript assignments${xr_ta_suffix ? " (suffixed '${xr_ta_suffix}')" : ""}.")
+        }
+        if (run_nuclei_resegmentation) {
+            log.warn("--nuclei_segmentation_method ${nuclei_segmentation_method} still runs and its polygons are published, but they are not added to the SpatialData objects (--import_method spatialdata).")
+        }
+        if (params.coordinate_transform) {
+            log.warn("--coordinate_transform is not applied with --import_method spatialdata: polygons must already be in the transcripts' space (microns, or morphology-image pixels for cellpose/stardist/instanseg).")
+        }
+    }
+    else if (xr_transcript_assignment_methods) {
         log.info("Importing ${xr_transcript_assignment_methods.join(', ')} into Xenium Ranger with --transcript-assignment/--viz-polygons${xr_ta_suffix ? " (bundles suffixed '${xr_ta_suffix}')" : ""}.")
         if (run_nuclei_resegmentation) {
             log.warn("--nuclei_segmentation_method ${nuclei_segmentation_method} is not applied to the transcript-assignment imports of ${xr_transcript_assignment_methods.join(', ')}: Xenium Ranger cannot combine nuclei with transcript assignments.${xr_import_mode == 'both' ? ' Their --cells imports use nuclei as usual.' : ' Set --xr_import_mode cells or both to import their polygons with nuclei.'}")
@@ -340,7 +382,7 @@ workflow XENIUM_PIPELINE {
         error("Unknown --xr_viz_polygons '${params.xr_viz_polygons}'. Please choose one of: ${valid_xr_viz_polygons.join(', ')}.")
     }
     if (xr_transcript_assignment_methods) {
-        log.info("Xenium Ranger --viz-polygons for ${xr_transcript_assignment_methods.join(', ')}: ${xr_viz_polygons == 'segmentation' ? "the segmentation tool's own polygons" : "${xr_viz_polygons.replace('_', ' ')}s of each cell's assigned transcripts"}.")
+        log.info("${use_spatialdata_import ? 'SpatialData cell shapes' : 'Xenium Ranger --viz-polygons'} for ${xr_transcript_assignment_methods.join(', ')}: ${xr_viz_polygons == 'segmentation' ? "the segmentation tool's own polygons" : "${xr_viz_polygons.replace('_', ' ')}s of each cell's assigned transcripts"}.")
     }
 
     if (segtraq_metrics) {
@@ -404,99 +446,157 @@ workflow XENIUM_PIPELINE {
             .map { key, csv, _polygons, hulls -> tuple(key, csv, hulls) }
     }
 
-    // Transcript assignments: no nuclei, no coordinate transform (Xenium Ranger ignores it in this mode),
-    // and the proseg/segger/Baysor outputs are in transcript (micron) space.
-    // method_label names the bundle in output paths, so that in "both" mode it does not collide with the --cells one.
-    def ch_transcript_assignment_for_xenium_ranger = ch_original_method_bundles
-        .join(ch_transcript_assignment, by: 0)
-        .map { _key, meta, bundle, csv, polygons ->
-            tuple(
-                meta + [
-                    id: "${meta.id}${xr_ta_suffix}",
-                    method_label: "${meta.segmentation_method}${xr_ta_suffix}",
-                    xr_import: "transcript_assignment",
-                ],
-                file(bundle, checkIfExists: true),
-                file(csv, checkIfExists: true),
-                file(polygons, checkIfExists: true),
-                [],
-                [],
-                [],
-                "microns",
+    def ch_resegmented_bundles = channel.empty()
+    def ch_spatialdata = channel.empty()
+    def ch_spatialdata_qc = channel.empty()
+    if (use_spatialdata_import) {
+        // Polygons (--cells imports): transcripts are assigned to the polygon that contains them. The builder
+        // works in microns (the transcripts' space), so pixel-based polygons are scaled with experiment.xenium.
+        def ch_sd_cells = ch_original_method_bundles
+            .join(ch_cell_segmentation, by: 0)
+            .map { _key, meta, bundle, seg_file ->
+                def units = params.units ?: (meta.segmentation_method in micron_based_segmentation_methods ? "microns" : "pixels")
+                tuple(meta + [method_label: meta.segmentation_method, sd_import: "cells"], bundle, seg_file, units)
+            }
+            .branch { _meta, _bundle, _seg_file, units ->
+                pixels: units == "pixels"
+                microns: true
+            }
+        GEOJSON_CELLS_PIXELSTOMICRONS(
+            ch_sd_cells.pixels.map { meta, bundle, seg_file, _units ->
+                tuple(meta + [xenium_bundle: bundle], seg_file, file("${bundle}/experiment.xenium", checkIfExists: true))
+            }
+        )
+        def ch_sd_cells_microns = ch_sd_cells.microns
+            .map { meta, bundle, seg_file, _units -> tuple(meta, bundle, seg_file) }
+            .mix(
+                GEOJSON_CELLS_PIXELSTOMICRONS.out.geojson.map { meta, geojson ->
+                    tuple(meta.findAll { key, _value -> key != "xenium_bundle" }, meta.xenium_bundle, geojson)
+                }
             )
-        }
+            .map { meta, bundle, seg_file -> tuple(meta, file(bundle, checkIfExists: true), file(seg_file, checkIfExists: true), []) }
 
-    def ch_for_xenium_ranger = ch_original_method_bundles
-        .join(ch_cell_segmentation, by: 0)
-        .map { _cell_key, meta, bundle, seg_file ->
-            tuple(meta.sample_id ?: meta.id, meta, bundle, seg_file)
-        }
-
-    if (run_nuclei_resegmentation) {
-        ch_for_xenium_ranger = ch_for_xenium_ranger
-            .join(ch_nuclei_segmentation, by: 0)
-            .map { _sample_id, meta, bundle, seg_file, nuclei_file ->
-                def cell_units = meta.segmentation_method in micron_based_segmentation_methods ? "microns" : "pixels"
-                def nuclei_units = nuclei_segmentation_method in pixel_based_nuclei_segmentation_methods ? "pixels" : "microns"
-                tuple(meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units)
+        // Transcript assignments: counts come from the tool's CSV; the shapes are the hulls of each cell's
+        // transcripts (or the tool's own polygons with --xr_viz_polygons segmentation). Same ids/suffix as Xenium Ranger.
+        def ch_sd_transcript_assignment = ch_original_method_bundles
+            .join(ch_transcript_assignment, by: 0)
+            .map { _key, meta, bundle, csv, polygons ->
+                tuple(
+                    meta + [
+                        id: "${meta.id}${xr_ta_suffix}",
+                        method_label: "${meta.segmentation_method}${xr_ta_suffix}",
+                        sd_import: "transcript_assignment",
+                    ],
+                    file(bundle, checkIfExists: true),
+                    file(polygons, checkIfExists: true),
+                    file(csv, checkIfExists: true),
+                )
             }
 
-        def ch_unit_branches = ch_for_xenium_ranger.branch { _meta, _bundle, _nuclei_file, _seg_file, cell_units, nuclei_units ->
-            convert_nuclei: cell_units == "microns" && nuclei_units == "pixels"
-            matching_units: !(cell_units == "microns" && nuclei_units == "pixels")
-        }
-
-        def ch_nuclei_pixels_to_microns_input = ch_unit_branches.convert_nuclei.map { meta, bundle, nuclei_file, seg_file, cell_units, _nuclei_units ->
-            def converter_meta = meta + [
-                xenium_bundle: bundle,
-                cell_segmentation_file: seg_file,
-                cell_units: cell_units,
-            ]
-            tuple(converter_meta, nuclei_file, file("${bundle}/experiment.xenium", checkIfExists: true))
-        }
-        def ch_matching_units = ch_unit_branches.matching_units.map { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units ->
-            if (cell_units != nuclei_units) {
-                error("Unsupported mixed segmentation units for ${meta.id}: cells are ${cell_units}, nuclei are ${nuclei_units}. Add a converter before Xenium Ranger import.")
-            }
-            tuple(meta, bundle, nuclei_file, seg_file, cell_units)
-        }
-
-        GEOJSON_PIXELSTOMICRONS(ch_nuclei_pixels_to_microns_input)
-        def ch_converted_units = GEOJSON_PIXELSTOMICRONS.out.geojson.map { meta, nuclei_file ->
-            def import_meta = meta.findAll { key, _value -> !(key in ["xenium_bundle", "cell_segmentation_file", "cell_units"]) }
-            tuple(import_meta, meta.xenium_bundle, nuclei_file, meta.cell_segmentation_file, meta.cell_units)
-        }
-        ch_for_xenium_ranger = ch_matching_units.mix(ch_converted_units)
+        SPATIALDATA_FROMSEGMENTATION(ch_sd_cells_microns.mix(ch_sd_transcript_assignment))
+        ch_spatialdata = SPATIALDATA_FROMSEGMENTATION.out.zarr.join(SPATIALDATA_FROMSEGMENTATION.out.h5ad, by: 0)
+        ch_spatialdata_qc = SPATIALDATA_FROMSEGMENTATION.out.qc
     }
     else {
-        ch_for_xenium_ranger = ch_for_xenium_ranger.map { _sample_id, meta, bundle, seg_file ->
-            def cell_units = meta.segmentation_method in micron_based_segmentation_methods ? "microns" : "pixels"
-            def bundle_cells_zarr = file("${bundle}/cells.zarr.zip")
-            if (!bundle_cells_zarr.exists()) {
-                log.warn("cells.zarr.zip not found in bundle '${bundle}' for sample '${meta.id}'; running without a nuclei file.")
+        // Transcript assignments: no nuclei, no coordinate transform (Xenium Ranger ignores it in this mode),
+        // and the proseg/segger/Baysor outputs are in transcript (micron) space.
+        // method_label names the bundle in output paths, so that in "both" mode it does not collide with the --cells one.
+        def ch_transcript_assignment_for_xenium_ranger = ch_original_method_bundles
+            .join(ch_transcript_assignment, by: 0)
+            .map { _key, meta, bundle, csv, polygons ->
+                tuple(
+                    meta + [
+                        id: "${meta.id}${xr_ta_suffix}",
+                        method_label: "${meta.segmentation_method}${xr_ta_suffix}",
+                        xr_import: "transcript_assignment",
+                    ],
+                    file(bundle, checkIfExists: true),
+                    file(csv, checkIfExists: true),
+                    file(polygons, checkIfExists: true),
+                    [],
+                    [],
+                    [],
+                    "microns",
+                )
             }
-            tuple(meta, bundle, bundle_cells_zarr.exists() ? bundle_cells_zarr : [], seg_file, cell_units)
+
+        def ch_for_xenium_ranger = ch_original_method_bundles
+            .join(ch_cell_segmentation, by: 0)
+            .map { _cell_key, meta, bundle, seg_file ->
+                tuple(meta.sample_id ?: meta.id, meta, bundle, seg_file)
+            }
+
+        if (run_nuclei_resegmentation) {
+            ch_for_xenium_ranger = ch_for_xenium_ranger
+                .join(ch_nuclei_segmentation, by: 0)
+                .map { _sample_id, meta, bundle, seg_file, nuclei_file ->
+                    def cell_units = meta.segmentation_method in micron_based_segmentation_methods ? "microns" : "pixels"
+                    def nuclei_units = nuclei_segmentation_method in pixel_based_nuclei_segmentation_methods ? "pixels" : "microns"
+                    tuple(meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units)
+                }
+
+            def ch_unit_branches = ch_for_xenium_ranger.branch { _meta, _bundle, _nuclei_file, _seg_file, cell_units, nuclei_units ->
+                convert_nuclei: cell_units == "microns" && nuclei_units == "pixels"
+                matching_units: !(cell_units == "microns" && nuclei_units == "pixels")
+            }
+
+            def ch_nuclei_pixels_to_microns_input = ch_unit_branches.convert_nuclei.map { meta, bundle, nuclei_file, seg_file, cell_units, _nuclei_units ->
+                def converter_meta = meta + [
+                    xenium_bundle: bundle,
+                    cell_segmentation_file: seg_file,
+                    cell_units: cell_units,
+                ]
+                tuple(converter_meta, nuclei_file, file("${bundle}/experiment.xenium", checkIfExists: true))
+            }
+            def ch_matching_units = ch_unit_branches.matching_units.map { meta, bundle, nuclei_file, seg_file, cell_units, nuclei_units ->
+                if (cell_units != nuclei_units) {
+                    error("Unsupported mixed segmentation units for ${meta.id}: cells are ${cell_units}, nuclei are ${nuclei_units}. Add a converter before Xenium Ranger import.")
+                }
+                tuple(meta, bundle, nuclei_file, seg_file, cell_units)
+            }
+
+            GEOJSON_PIXELSTOMICRONS(ch_nuclei_pixels_to_microns_input)
+            def ch_converted_units = GEOJSON_PIXELSTOMICRONS.out.geojson.map { meta, nuclei_file ->
+                def import_meta = meta.findAll { key, _value -> !(key in ["xenium_bundle", "cell_segmentation_file", "cell_units"]) }
+                tuple(import_meta, meta.xenium_bundle, nuclei_file, meta.cell_segmentation_file, meta.cell_units)
+            }
+            ch_for_xenium_ranger = ch_matching_units.mix(ch_converted_units)
         }
+        else {
+            ch_for_xenium_ranger = ch_for_xenium_ranger.map { _sample_id, meta, bundle, seg_file ->
+                def cell_units = meta.segmentation_method in micron_based_segmentation_methods ? "microns" : "pixels"
+                def bundle_cells_zarr = file("${bundle}/cells.zarr.zip")
+                if (!bundle_cells_zarr.exists()) {
+                    log.warn("cells.zarr.zip not found in bundle '${bundle}' for sample '${meta.id}'; running without a nuclei file.")
+                }
+                tuple(meta, bundle, bundle_cells_zarr.exists() ? bundle_cells_zarr : [], seg_file, cell_units)
+            }
+        }
+
+        ch_for_xenium_ranger = ch_for_xenium_ranger.map { meta, bundle, nuclei_file, seg_file, units ->
+            tuple(
+                meta + [method_label: meta.segmentation_method, xr_import: "cells"],
+                file(bundle, checkIfExists: true),
+                params.transcript_assignment,
+                params.viz_polygons,
+                nuclei_file,
+                file(seg_file, checkIfExists: true),
+                params.coordinate_transform,
+                params.units ?: units,
+            )
+        }
+        XENIUMRANGER_IMPORT_SEGMENTATION(ch_for_xenium_ranger.mix(ch_transcript_assignment_for_xenium_ranger))
+        ch_resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
     }
 
-    ch_for_xenium_ranger = ch_for_xenium_ranger.map { meta, bundle, nuclei_file, seg_file, units ->
-        tuple(
-            meta + [method_label: meta.segmentation_method, xr_import: "cells"],
-            file(bundle, checkIfExists: true),
-            params.transcript_assignment,
-            params.viz_polygons,
-            nuclei_file,
-            file(seg_file, checkIfExists: true),
-            params.coordinate_transform,
-            params.units ?: units,
-        )
-    }
-    XENIUMRANGER_IMPORT_SEGMENTATION(ch_for_xenium_ranger.mix(ch_transcript_assignment_for_xenium_ranger))
-    def ch_resegmented_bundles = XENIUMRANGER_IMPORT_SEGMENTATION.out.outs
-
+    // With --import_method spatialdata, SegTraQ reads the SpatialData zarr (same layout as spatialdata-io's
+    // Xenium reader), and MultiQC reads the Xenium Ranger-named QC files SPATIALDATA_FROMSEGMENTATION writes.
     if (segtraq_metrics) {
         log.info("Will run SegTraq QC after resegmentation with metric(s): ${segtraq_metrics.join(', ')}.")
-        SEGTRAQ_QC_AFTER_RESEG(ch_resegmented_bundles, segtraq_metrics.join(','))
+        SEGTRAQ_QC_AFTER_RESEG(
+            use_spatialdata_import ? ch_spatialdata.map { meta, zarr, _h5ad -> tuple(meta, zarr) } : ch_resegmented_bundles,
+            segtraq_metrics.join(','),
+        )
         ch_segtraq_after = channel.empty()
             .mix(SEGTRAQ_QC_AFTER_RESEG.out.baseline_obs)
             .mix(SEGTRAQ_QC_AFTER_RESEG.out.baseline_summary)
@@ -510,7 +610,7 @@ workflow XENIUM_PIPELINE {
     }
     if (run_multiqc) {
         log.info("Will run MultiQC after resegmentation.")
-        MULTIQC_AFTER_RESEG(ch_resegmented_bundles)
+        MULTIQC_AFTER_RESEG(use_spatialdata_import ? ch_spatialdata_qc : ch_resegmented_bundles)
         ch_multiqc_after = channel.empty()
             .mix(MULTIQC_AFTER_RESEG.out.report)
             .mix(MULTIQC_AFTER_RESEG.out.data)
@@ -525,8 +625,11 @@ workflow XENIUM_PIPELINE {
         if (run_tangram && !allowed_save_formats.contains(params.save_format ?: 'h5ad')) {
             error("Invalid --save_format='${params.save_format}'. Use: ${allowed_save_formats.join(', ')}")
         }
-        def ch_ref_branches = ch_resegmented_bundles
-            .map { meta, bundle -> tuple(meta + [bundle_abs_path: bundle.toString()], bundle) }
+        // With --import_method spatialdata, Tangram and DOTPY read the SpatialData table (h5ad) instead of a bundle.
+        def ch_spatial_inputs = use_spatialdata_import
+            ? ch_spatialdata.map { meta, _zarr, h5ad -> tuple(meta, h5ad) }
+            : ch_resegmented_bundles.map { meta, bundle -> tuple(meta + [bundle_abs_path: bundle.toString()], bundle) }
+        def ch_ref_branches = ch_spatial_inputs
             .branch { meta, _bundle ->
                 with_ref: meta.ref_h5ad
                 without_ref: true
@@ -539,7 +642,7 @@ workflow XENIUM_PIPELINE {
         }
         if (run_tangram) {
             log.info("Will run Tangram because --run_tangram is true.")
-            TANGRAM_RUN(ch_ref_bundles)
+            TANGRAM_RUN(ch_ref_bundles, use_spatialdata_import)
             ch_tangram = channel.empty()
                 .mix(TANGRAM_RUN.out.mapped)
                 .mix(TANGRAM_RUN.out.geneproj)
@@ -554,7 +657,7 @@ workflow XENIUM_PIPELINE {
         }
         if (run_dotpy) {
             log.info("Will run DOTPY because --run_dotpy is true.")
-            DOTPY_RUN(ch_ref_bundles)
+            DOTPY_RUN(ch_ref_bundles, use_spatialdata_import)
             ch_dotpy = DOTPY_RUN.out.weights.mix(DOTPY_RUN.out.annotations)
             ch_dotpy_h5ad = DOTPY_RUN.out.h5ad
         }
@@ -567,9 +670,16 @@ workflow XENIUM_PIPELINE {
     }
 
     if (run_terra || export_spatialdata || run_nichecompass) {
-        def ch_resegmented_bundles_to_h5ad = ch_resegmented_bundles.map { meta, bundle -> tuple(meta, bundle, export_spatialdata) }
-        SPATIALDATA_XENIUMBUNDLE(ch_resegmented_bundles_to_h5ad)
-        def ch_exported_h5ad = SPATIALDATA_XENIUMBUNDLE.out.h5ad
+        def ch_exported_h5ad = channel.empty()
+        if (use_spatialdata_import) {
+            // The SpatialData objects already exist; use their tables.
+            ch_exported_h5ad = ch_spatialdata.map { meta, _zarr, h5ad -> tuple(meta, h5ad) }
+        }
+        else {
+            def ch_resegmented_bundles_to_h5ad = ch_resegmented_bundles.map { meta, bundle -> tuple(meta, bundle, export_spatialdata) }
+            SPATIALDATA_XENIUMBUNDLE(ch_resegmented_bundles_to_h5ad)
+            ch_exported_h5ad = SPATIALDATA_XENIUMBUNDLE.out.h5ad
+        }
         if (run_terra) {
             log.info("Will run TERRA because --run_terra is true.")
             SPATIAL_TERRA(ch_exported_h5ad)
@@ -612,6 +722,9 @@ workflow XENIUM_PIPELINE {
     bundles             = ch_resegmented_bundles.map { meta, bundle ->
         [sample: meta.sample_id ?: meta.id, method: methodOf(meta), xr_import: meta.xr_import, nuclei_method: meta.xr_import == "transcript_assignment" ? "none" : nuclei_segmentation_method, bundle: bundle]
     } // channel: [ sample, method, xr_import, nuclei_method, bundle ]
+    spatialdata         = ch_spatialdata.map { meta, zarr, h5ad ->
+        [sample: meta.sample_id ?: meta.id, method: methodOf(meta), sd_import: meta.sd_import, zarr: zarr, h5ad: h5ad]
+    } // channel: [ sample, method, sd_import, zarr, h5ad ] (--import_method spatialdata)
     segtraq_before      = ch_segtraq_before // channel: [ val(meta), path ]
     multiqc_before      = ch_multiqc_before // channel: [ val(meta), path ]
     segtraq_after       = ch_segtraq_after // channel: [ val(meta), path ]
@@ -664,7 +777,7 @@ workflow RUN_TANGRAM {
             tuple([id: dir.getBaseName(), bundle_abs_path: abs_path.toString(), ref_h5ad: ref_file.toString()], dir)
         }
 
-    TANGRAM_RUN(ch_bundles)
+    TANGRAM_RUN(ch_bundles, false)
 
     emit:
     mapped      = TANGRAM_RUN.out.mapped // channel: [ val(meta), path ]
