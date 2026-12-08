@@ -24,7 +24,11 @@ process MIRRORXENIUM {
     }
 
     copy_required "${xenium_dir}/transcripts.parquet" "mirrored/${mirror_name}/transcripts.parquet"
-    #copy_required "${xenium_dir}/transcripts.zarr.zip" "mirrored/${mirror_name}/transcripts.zarr.zip"
+    # Xenium Ranger import-segmentation reads the transcripts from transcripts.zarr.zip, not the parquet
+    copy_required "${xenium_dir}/transcripts.zarr.zip" "mirrored/${mirror_name}/transcripts.zarr.zip"
+    if [ -e "${xenium_dir}/gene_panel.json" ]; then
+        cp -L "${xenium_dir}/gene_panel.json" "mirrored/${mirror_name}/gene_panel.json"
+    fi
     copy_required "${xenium_dir}/cells.zarr.zip" "mirrored/${mirror_name}/cells.zarr.zip"
     copy_required "${xenium_dir}/analysis.zarr.zip" "mirrored/${mirror_name}/analysis.zarr.zip"
     copy_required "${xenium_dir}/experiment.xenium" "mirrored/${mirror_name}/experiment.xenium"

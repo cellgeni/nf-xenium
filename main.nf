@@ -379,7 +379,7 @@ workflow XENIUM_PIPELINE {
     }
 
     def ch_original_method_bundles = ch_segmentation_methods
-        .combine(ch_bundles)
+        .combine(ch_checked_bundles)
         .map { method, meta, bundle ->
             def method_slug = "${method}".trim().toLowerCase()
             def import_meta = meta + [id: "${meta.id}_${method_slug}", segmentation_method: method_slug]
@@ -433,8 +433,10 @@ workflow XENIUM_PIPELINE {
         }
 
     if (run_nuclei_resegmentation) {
+        // combine, not join: there is one nuclei file per sample but one cell segmentation per (sample, method),
+        // and join pairs keys one-to-one, so it would drop every method after the first.
         ch_for_xenium_ranger = ch_for_xenium_ranger
-            .join(ch_nuclei_segmentation, by: 0)
+            .combine(ch_nuclei_segmentation, by: 0)
             .map { _sample_id, meta, bundle, seg_file, nuclei_file ->
                 def cell_units = meta.segmentation_method in micron_based_segmentation_methods ? "microns" : "pixels"
                 def nuclei_units = nuclei_segmentation_method in pixel_based_nuclei_segmentation_methods ? "pixels" : "microns"
@@ -605,23 +607,23 @@ workflow XENIUM_PIPELINE {
     def ch_bundle_h5ad = run_tangram ? ch_tangram_h5ad : ch_dotpy_h5ad
 
     emit:
-    palom               = ch_palom // channel: [ val(meta), path(aligned_moving_image) ]
-    segmentation        = RESEGMENTATION.out.segmentation_result // channel: [ val(meta), path(geojson) ]
-    proseg_sd_zarr      = RESEGMENTATION.out.proseg_sd_zarr // channel: [ val(meta), path(*-output.zarr) ]
+    palom               = ch_palom                                                                                    // channel: [ val(meta), path(aligned_moving_image) ]
+    segmentation        = RESEGMENTATION.out.segmentation_result                                                      // channel: [ val(meta), path(geojson) ]
+    proseg_sd_zarr      = RESEGMENTATION.out.proseg_sd_zarr                                                           // channel: [ val(meta), path(*-output.zarr) ]
     nuclei_segmentation = run_nuclei_resegmentation ? NUCLEI_RESEGMENTATION.out.segmentation_result : channel.empty() // channel: [ val(meta), path(geojson) ]
     bundles             = ch_resegmented_bundles.map { meta, bundle ->
         [sample: meta.sample_id ?: meta.id, method: methodOf(meta), xr_import: meta.xr_import, nuclei_method: meta.xr_import == "transcript_assignment" ? "none" : nuclei_segmentation_method, bundle: bundle]
     } // channel: [ sample, method, xr_import, nuclei_method, bundle ]
-    segtraq_before      = ch_segtraq_before // channel: [ val(meta), path ]
-    multiqc_before      = ch_multiqc_before // channel: [ val(meta), path ]
-    segtraq_after       = ch_segtraq_after // channel: [ val(meta), path ]
-    multiqc_after       = ch_multiqc_after // channel: [ val(meta), path ]
-    tangram             = ch_tangram // channel: [ val(meta), path ]
-    tangram_integrated  = ch_tangram_integrated // channel: [ val(meta), path ]
-    bundle_h5ad         = ch_bundle_h5ad // channel: [ val(meta), path(<sample>.h5ad) ]
-    dotpy               = ch_dotpy // channel: [ val(meta), path ]
-    terra               = ch_terra // channel: [ val(meta), path ]
-    nichecompass        = ch_nichecompass // channel: [ val(meta), path ]
+    segtraq_before      = ch_segtraq_before                                                                           // channel: [ val(meta), path ]
+    multiqc_before      = ch_multiqc_before                                                                           // channel: [ val(meta), path ]
+    segtraq_after       = ch_segtraq_after                                                                            // channel: [ val(meta), path ]
+    multiqc_after       = ch_multiqc_after                                                                            // channel: [ val(meta), path ]
+    tangram             = ch_tangram                                                                                  // channel: [ val(meta), path ]
+    tangram_integrated  = ch_tangram_integrated                                                                       // channel: [ val(meta), path ]
+    bundle_h5ad         = ch_bundle_h5ad                                                                              // channel: [ val(meta), path(<sample>.h5ad) ]
+    dotpy               = ch_dotpy                                                                                    // channel: [ val(meta), path ]
+    terra               = ch_terra                                                                                    // channel: [ val(meta), path ]
+    nichecompass        = ch_nichecompass                                                                             // channel: [ val(meta), path ]
 }
 
 workflow RUN_INTEGRATE_ANALYSIS_OMERO {
@@ -667,13 +669,13 @@ workflow RUN_TANGRAM {
     TANGRAM_RUN(ch_bundles)
 
     emit:
-    mapped      = TANGRAM_RUN.out.mapped // channel: [ val(meta), path ]
-    geneproj    = TANGRAM_RUN.out.geneproj // channel: [ val(meta), path ]
-    spatial_ct  = TANGRAM_RUN.out.spatial_ct // channel: [ val(meta), path ]
-    figures     = TANGRAM_RUN.out.figures // channel: [ val(meta), path ]
+    mapped      = TANGRAM_RUN.out.mapped      // channel: [ val(meta), path ]
+    geneproj    = TANGRAM_RUN.out.geneproj    // channel: [ val(meta), path ]
+    spatial_ct  = TANGRAM_RUN.out.spatial_ct  // channel: [ val(meta), path ]
+    figures     = TANGRAM_RUN.out.figures     // channel: [ val(meta), path ]
     tangram_log = TANGRAM_RUN.out.tangram_log // channel: [ val(meta), path ]
-    integrated  = TANGRAM_RUN.out.integrated // channel: [ val(meta), path ]
-    h5ad        = TANGRAM_RUN.out.h5ad // channel: [ val(meta), path ]
+    integrated  = TANGRAM_RUN.out.integrated  // channel: [ val(meta), path ]
+    h5ad        = TANGRAM_RUN.out.h5ad        // channel: [ val(meta), path ]
 }
 
 workflow RUN_PALOM {
@@ -723,7 +725,7 @@ workflow RUN_NICHECOMPASS {
 
     emit:
     nichecompass_dir = NICHECOMPASS.out.nichecompass_dir // channel: [ val(meta), path ]
-    notebook         = NICHECOMPASS.out.notebook // channel: [ val(meta), path ]
+    notebook         = NICHECOMPASS.out.notebook         // channel: [ val(meta), path ]
 }
 
 workflow RUN_TERRA {
@@ -742,7 +744,7 @@ workflow RUN_TERRA {
 
     emit:
     processed_anndata = SPATIAL_TERRA.out.processed_anndata // channel: [ val(meta), path ]
-    tokenized_data    = SPATIAL_TERRA.out.tokenized_data // channel: [ val(meta), path ]
+    tokenized_data    = SPATIAL_TERRA.out.tokenized_data    // channel: [ val(meta), path ]
 }
 
 workflow RUN_SEGGER_PREDICT {
@@ -760,8 +762,8 @@ workflow RUN_SEGGER_PREDICT {
 
     emit:
     segmentation = SEGGER_PREDICT.out.segmentation // channel: [ val(meta), path ]
-    export_dir   = SEGGER_PREDICT.out.export_dir // channel: [ val(meta), path ]
-    geojson      = SEGGER_PREDICT.out.geojson // channel: [ val(meta), path ]
+    export_dir   = SEGGER_PREDICT.out.export_dir   // channel: [ val(meta), path ]
+    geojson      = SEGGER_PREDICT.out.geojson      // channel: [ val(meta), path ]
 }
 
 workflow RUN_DOTPY {
@@ -784,7 +786,7 @@ workflow RUN_DOTPY {
     DOTPY(ch_input)
 
     emit:
-    weights     = DOTPY.out.weights // channel: [ val(meta), path ]
+    weights     = DOTPY.out.weights     // channel: [ val(meta), path ]
     annotations = DOTPY.out.annotations // channel: [ val(meta), path ]
 }
 
