@@ -1,0 +1,82 @@
+name: "spatialdata/fromsegmentation"
+description: |
+  Build a SpatialData object (and its table as h5ad) from a Xenium bundle and a new segmentation,
+  without Xenium Ranger. Transcripts are assigned to cells either by point-in-polygon on the cell
+  polygons, or from a transcript assignment CSV (then the polygons only give the cell shapes, e.g.
+  the concave hulls of each cell's transcripts from GEOJSON_TRANSCRIPTHULLS). The object follows
+  spatialdata-io's Xenium reader: images/morphology_focus, shapes/cell_boundaries,
+  points/transcripts (cell_id = new assignment, xenium_cell_id = the bundle's) and tables/table
+  (cells x Gene Expression features of cell_feature_matrix.h5, counting transcripts with qv >= 20).
+keywords:
+  - xenium
+  - spatialdata
+  - segmentation
+  - transcript assignment
+tools:
+  - "build_spatialdata.py":
+      description: Assign Xenium transcripts to new cells and write a SpatialData zarr and an h5ad.
+      homepage: "https://spatialdata.scverse.org"
+      documentation: "https://spatialdata.scverse.org/en/stable/"
+      tool_dev_url: "https://github.com/scverse/spatialdata"
+      doi: "10.1038/s41592-024-02212-x"
+      licence: ["BSD-3-Clause"]
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information, e.g. [ id:'sample1_proseg', sample_id:'sample1',
+          segmentation_method:'proseg' ]. sample_id and segmentation_method are stored in the table's obs.
+    - bundle:
+        type: directory
+        description: Xenium bundle (transcripts.parquet, experiment.xenium, cell_feature_matrix.h5, morphology_focus/).
+    - cells:
+        type: file
+        description: |
+          Cell polygons in microns: a GeoJSON FeatureCollection (cell id in feature.id or
+          properties.cell_id/id/cell/label/name) or a Baysor-style GeometryCollection (cell id in geometry.cell).
+        pattern: "*.{geojson,json}"
+    - assignments:
+        type: file
+        description: |
+          Optional transcript assignment CSV with transcript_id, cell and is_noise columns (proseg-to-baysor,
+          Baysor segmentation.csv, segger xenium_transcript_assignment.csv). Pass [] to assign by polygon.
+        pattern: "*.csv"
+output:
+  - zarr:
+      - - meta:
+            type: map
+            description: Groovy Map containing sample information.
+        - "*.zarr":
+            type: directory
+            description: SpatialData zarr store.
+            pattern: "*.zarr"
+  - h5ad:
+      - - meta:
+            type: map
+            description: Groovy Map containing sample information.
+        - "*.h5ad":
+            type: file
+            description: The SpatialData table (raw counts in X, centroids in obsm['spatial']).
+            pattern: "*.h5ad"
+  - qc:
+      - - meta:
+            type: map
+            description: Groovy Map containing sample information.
+        - "*":
+            type: directory
+            description: |
+              Xenium Ranger-named QC files for MultiQC's Xenium module: metrics_summary.csv (cell metrics
+              recomputed), experiment.xenium, cells.parquet and cell_feature_matrix.h5. Named after the
+              prefix, which MultiQC uses as the sample name.
+  - versions:
+      - versions:
+          type: string
+          description: Version of build_spatialdata.py.
+args:
+  - "--min-qv <float> (default 20; 0 counts all transcripts)"
+  - "--batch-size <int> transcripts per point-in-polygon batch (default 5,000,000)"
+  - "--no-images: leave out the morphology focus image"
+authors:
+  - "Tong Li"
+maintainers:
+  - "Tong Li"

@@ -108,6 +108,10 @@ The default entry point is `main.nf`. It:
    `--nuclei_segmentation_method`, or with the bundle's original nuclei when that
    is `none`. In the original-nuclei case, nuclei that fall outside every
    imported cell are expanded into extra cells by Xenium Ranger.
+
+   With `--import_method spatialdata`, Xenium Ranger is not run. Instead, each
+   segmentation result becomes a SpatialData object (see
+   [Importing without Xenium Ranger](#importing-without-xenium-ranger)).
 5. Optionally runs QC.
 6. When `--run_tangram true` is set, runs Tangram on each resegmented bundle
    that has a reference h5ad, from either the manifest's `ref_h5ad` column or
@@ -117,12 +121,72 @@ The default entry point is `main.nf`. It:
    `--ref_h5ad`. Samples with neither skip DOTPY.
 8. Converts resegmented bundles to `.h5ad` with spatialdata-io when TERRA,
    NicheCompass, or `--export_spatialdata true` needs it. It can also write a
-   SpatialData `.zarr` with `--export_spatialdata true`.
+   SpatialData `.zarr` with `--export_spatialdata true`. With
+   `--import_method spatialdata`, TERRA and NicheCompass use the table of each
+   SpatialData object instead.
 9. Runs TERRA when `--run_terra true` is set.
 10. Runs NicheCompass when `--run_nichecompass true` is set.
 
 TERRA support is currently work in progress and only expected to run on Sanger
 FARM with the `sanger,singularity` profile.
+
+### Importing without Xenium Ranger
+
+`--import_method spatialdata` skips `xeniumranger import-segmentation`.
+`SPATIALDATA_FROMSEGMENTATION` assigns the bundle's transcripts to the new cells
+and writes one SpatialData `.zarr` per sample and method, plus its table as
+`.h5ad`. It takes the segmentation in either of two forms, chosen with the same
+`--xr_import_mode` as the Xenium Ranger import:
+
+- **Polygons** (`cells`, and always for `cellpose`, `stardist` and
+  `instanseg`): each transcript goes to the cell polygon that contains it, at its
+  observed x/y. A transcript in overlapping polygons, or on a shared edge, goes to
+  the first polygon in the file. Polygons with no transcripts stay in the table as
+  empty cells. Pixel-based polygons are converted to microns first, using
+  `experiment.xenium`.
+- **Transcript ids** (`transcript_assignment`, the default for `proseg`,
+  `segger`, `baysor_segfree` and `baysor_run`): each tool's transcript-to-cell
+  assignment CSV decides the counts. The cell shapes are the concave hulls of each
+  cell's assigned transcripts (`--xr_viz_polygons concave_hull`, the default), so
+  every counted transcript lies inside its cell. Use `convex_hull` for convex hulls,
+  or `segmentation` to keep the tool's own polygons.
+
+`both` makes one object of each, and the transcript-id one gets a `_ta` suffix.
+
+Each object follows spatialdata-io's Xenium reader, so code written for a
+SpatialData object read from a Xenium bundle also works on it:
+
+| Element                   | Content                                                                                                                                              |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `images/morphology_focus` | The bundle's morphology focus image.                                                                                                                 |
+| `shapes/cell_boundaries`  | The cell polygons, indexed by `cell_id`, in microns.                                                                                                 |
+| `points/transcripts`      | All transcripts. `cell_id` is the new assignment (`UNASSIGNED` if none) and `xenium_cell_id` is the bundle's original one.                         |
+| `tables/table`            | Cells x the bundle's Gene Expression features (`cell_feature_matrix.h5`), counting assigned transcripts with `qv >= 20` like Xenium Ranger. `obs` has `transcript_counts`, `control_counts`, `cell_area` (µm²), centroids and `segmentation_method`, and `obsm["spatial"]` has the centroids. |
+
+Shapes and points map to the `global` coordinate system (image pixels) by
+`1 / pixel_size`, as in spatialdata-io. Tune the import with `ext.args` of
+`SPATIALDATA_FROMSEGMENTATION`: `--min-qv` (`0` counts every transcript),
+`--batch-size`, and `--no-images`.
+
+Steps that read Xenium Ranger bundles change in this mode:
+
+- SegTraQ after resegmentation reads the `.zarr`. The `similarity_nucleus_cytoplasm` metric
+  is left out, because the object has no nuclei.
+- MultiQC after resegmentation reads a small folder that `SPATIALDATA_FROMSEGMENTATION` writes
+  with Xenium Ranger's file names: `metrics_summary.csv`, `experiment.xenium`, `cells.parquet`
+  and `cell_feature_matrix.h5`. In `metrics_summary.csv`, the cell count, empty-cell fraction,
+  cells per 100 µm², transcript assignment rate, median genes and transcripts per cell, and
+  total cell area are recomputed for the new cells. The metrics it cannot recompute (nuclei,
+  segmentation stains, polygon repairs, per-cell control rates) are left blank, and the
+  sample-level ones (Q20 decoding, control rates) are copied from the bundle. The report has
+  no transcript-quality plots, because they do not depend on the segmentation and are in the
+  before-resegmentation report. These files are only used by MultiQC and are not published.
+- Tangram and DOTPY run on the table `.h5ad`. Tangram's `integrate_analysis`
+  step is skipped, because it writes into a Xenium bundle. The Tangram cell types
+  are in `spatial_with_tangram_celltypes.h5ad`.
+- `--nuclei_segmentation_method` still runs, and its polygons are published, but
+  they are not added to the SpatialData object.
+- `--coordinate_transform` is not applied.
 
 Supported `--segmentation_methods` values:
 
@@ -166,12 +230,13 @@ nextflow run main.nf \
 | `--run_terra`                    | `false`                                          | Export h5ad and run TERRA after Xenium Ranger import. WIP; only supported on Sanger FARM with `sanger,singularity` for now.                                                                               |
 | `--run_qc`                       | `false`                                          | Run all QC outputs. Equivalent to `--run_multiqc true` plus `--segtraq_metrics all`, unless SegTraQ is explicitly disabled with `--segtraq_metrics none`.                                                 |
 | `--segtraq_metrics`              | `[]`                                             | SegTraQ metric groups to run before and after resegmentation. Leave empty to skip unless `--run_qc true`; use `all`, `none`, or any of `baseline`, `clustering_stability`, `region_similarity`, `volume`. |
-| `--run_multiqc`                  | `false`                                          | Run MultiQC on input bundles and post-Xenium Ranger bundles.                                                                                                                                              |
+| `--run_multiqc`                  | `false`                                          | Run MultiQC on input bundles and on the resegmented results (Xenium Ranger bundles, or the QC files of `--import_method spatialdata`).                                                                    |
 | `--export_spatialdata`           | `false`                                          | Export SpatialData after Xenium Ranger import.                                                                                                                                                            |
+| `--import_method`                | `xeniumranger`                                   | How segmentation results are imported. `xeniumranger`: `xeniumranger import-segmentation` into a new bundle per sample and method. `spatialdata`: no Xenium Ranger; transcripts are assigned to the new cells (by polygon or by each tool's transcript ids) and written as a SpatialData `.zarr` and `.h5ad` per sample and method. See [Importing without Xenium Ranger](#importing-without-xenium-ranger). |
 | `--run_nichecompass`             | `false`                                          | Run NicheCompass on the exported h5ad files. Requires `--cell_type_key`, `--sample_key`, `--counts_key`, and `--spatial_key`.                                                                             |
-| `--xr_import_mode`              | `transcript_assignment`                          | How `proseg`, `segger`, `baysor_segfree` and `baysor_run` are imported into Xenium Ranger. `transcript_assignment`: `--transcript-assignment`/`--viz-polygons`, keeping each tool's own transcript-to-cell assignments; these bundles have no nucleus boundaries, and `--nuclei_segmentation_method` and `--coordinate_transform` are not applied to them. `cells`: their 2D polygons with `--cells` (plus nuclei), as before transcript assignments were added. `both`: one bundle of each per sample and method. The `--cells` bundle keeps the usual id and paths (`bundles/<sample>/<method>`); the transcript-assignment bundle gets a `_ta` suffix (`<sample>_<method>_ta`, `bundles/<sample>/<method>_ta`, and likewise for QC/downstream outputs). `bundles.csv` has an `xr_import` column (`cells` / `transcript_assignment`). Image-based methods always use `--cells`. Replaces the deprecated `--xr_transcript_assignment true\|false`, which is still accepted. |
-| `--xr_viz_polygons`             | `concave_hull`                                   | Outlines Xenium Ranger shows for transcript-assignment imports. Xenium Ranger takes counts only from the assignment CSV, so the tool's own polygons can disagree with them (for proseg, about 25% of a cell's counted transcripts fall outside its polygon). `concave_hull` / `convex_hull` rebuild each outline from the cell's assigned transcripts at their observed positions (buffered by 0.25 µm), so all counted transcripts are inside; outlines may overlap and cell area means the area covered by the cell's transcripts. `segmentation` keeps the tool's polygons. Outlines are simplified by up to 0.125 µm to cut vertices, unless that would leave out one of the cell's transcripts. Tune via `ext.args` of `GEOJSON_TRANSCRIPTHULLS` (`--concave-ratio`, `--buffer`, `--simplify`). |
-| `--units`                        | inferred                                         | Units passed to Xenium Ranger import segmentation. Override only when all imported segmentation files use the same explicit unit.                                                                         |
+| `--xr_import_mode`              | `transcript_assignment`                          | How `proseg`, `segger`, `baysor_segfree` and `baysor_run` are imported into Xenium Ranger (or, with `--import_method spatialdata`, into SpatialData: `transcript_assignment` counts from the tool's transcript ids, `cells` assigns transcripts by polygon). `transcript_assignment`: `--transcript-assignment`/`--viz-polygons`, keeping each tool's own transcript-to-cell assignments; these bundles have no nucleus boundaries, and `--nuclei_segmentation_method` and `--coordinate_transform` are not applied to them. `cells`: their 2D polygons with `--cells` (plus nuclei), as before transcript assignments were added. `both`: one bundle of each per sample and method. The `--cells` bundle keeps the usual id and paths (`bundles/<sample>/<method>`); the transcript-assignment bundle gets a `_ta` suffix (`<sample>_<method>_ta`, `bundles/<sample>/<method>_ta`, and likewise for QC/downstream outputs). `bundles.csv` has an `xr_import` column (`cells` / `transcript_assignment`). Image-based methods always use `--cells`. Replaces the deprecated `--xr_transcript_assignment true\|false`, which is still accepted. |
+| `--xr_viz_polygons`             | `concave_hull`                                   | Outlines Xenium Ranger shows for transcript-assignment imports (with `--import_method spatialdata`, the cell shapes of those imports). Xenium Ranger takes counts only from the assignment CSV, so the tool's own polygons can disagree with them (for proseg, about 25% of a cell's counted transcripts fall outside its polygon). `concave_hull` / `convex_hull` rebuild each outline from the cell's assigned transcripts at their observed positions (buffered by 0.25 µm), so all counted transcripts are inside; outlines may overlap and cell area means the area covered by the cell's transcripts. `segmentation` keeps the tool's polygons. Outlines are simplified by up to 0.125 µm to cut vertices, unless that would leave out one of the cell's transcripts. Tune via `ext.args` of `GEOJSON_TRANSCRIPTHULLS` (`--concave-ratio`, `--buffer`, `--simplify`). |
+| `--units`                        | inferred                                         | Units passed to Xenium Ranger import segmentation (with `--import_method spatialdata`, `pixels` polygons are converted to microns). Override only when all imported segmentation files use the same explicit unit. |
 | `--run_tangram`                  | `false`                                          | Run Tangram on each resegmented bundle that ends up with a reference h5ad (per-sample or `--ref_h5ad`) right after Xenium Ranger import.                                                                  |
 | `--run_dotpy`                    | `false`                                          | Run DOTPY on each resegmented bundle that ends up with a reference h5ad (per-sample or `--ref_h5ad`) right after Xenium Ranger import.                                                                    |
 | `--ref_h5ad`                     | unset                                            | Default reference scRNA-seq h5ad for Tangram and DOTPY, used by any sample that doesn't set its own `ref_h5ad` in the manifest. See `--save_format`, `--add_imputed_genes`, and `--add_celltypes` to control Tangram's output.                            |
@@ -216,6 +281,8 @@ directory in the launch directory:
 <out_dir>/
   bundles/<sample>/<method>/        # Xenium Ranger resegmented bundle
   bundles.csv                       # index: sample, method, nuclei_method, bundle path
+  spatialdata/<method>/<sample>/    # --import_method spatialdata: <sample>_<method>.zarr and .h5ad
+  spatialdata.csv                   # index: sample, method, sd_import, zarr path, h5ad path
   segmentation/<method>/<sample>/   # polygons (and proseg zarr) from each method
   segmentation/nuclei_<method>/<sample>/
   qc/segtraq/before/<sample>/
