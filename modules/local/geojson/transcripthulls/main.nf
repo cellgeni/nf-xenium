@@ -11,9 +11,6 @@ process GEOJSON_TRANSCRIPTHULLS {
     tuple val(meta), path("${prefix}.hulls.geojson"), emit: geojson
     eval("build_transcript_hulls.py --version"), emit: versions, topic: versions
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     def args = task.ext.args ?: ''
     prefix = task.ext.prefix ?: meta.id

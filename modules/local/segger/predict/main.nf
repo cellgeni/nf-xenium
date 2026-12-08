@@ -21,9 +21,6 @@ process SEGGER_PREDICT {
     tuple val(meta), path("${meta.id}_benchmarks_dir/*/segger_cell_boundaries.parquet"), emit: cell_boundaries, optional: true
     path ("versions.yml"), emit: versions
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     if (workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1) {
         error("SEGGER_PREDICT module does not support Conda. Please use Docker / Singularity / Podman instead.")

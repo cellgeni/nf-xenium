@@ -11,9 +11,6 @@ process SEGGER_TO_GEOJSON {
     tuple val(meta), path("${out_geojson}"), emit: geojson
     path ("versions.yml"), emit: versions
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     def args = task.ext.args ?: ''
     out_geojson = "${meta.id}.geojson"

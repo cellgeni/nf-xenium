@@ -7,9 +7,6 @@ process MIRRORXENIUM {
     output:
     tuple val(meta), path("mirrored/${mirror_name}"), emit: mirrored
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     mirror_name = task.ext.prefix ?: xenium_dir.getName()
     """

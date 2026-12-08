@@ -17,9 +17,6 @@ process SEGGER_TRAIN {
     tuple val(meta), path("${meta.id}_trained_models"), emit: trained_models
     path ("versions.yml"), emit: versions
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     if (workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1) {
         error("SEGGER_TRAIN module does not support Conda. Please use Docker / Singularity / Podman instead.")

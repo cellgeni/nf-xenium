@@ -15,9 +15,6 @@ process PARQUET_TO_CSV {
     tuple val(meta), path("*.csv*"), emit: transcripts_csv
     path ("versions.yml"), emit: versions
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     if (workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1) {
         error("PARQUET_TO_CSV module does not support Conda. Please use Docker / Singularity / Podman instead.")

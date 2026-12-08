@@ -25,9 +25,6 @@ process BAYSOR_RUN {
     path ("${out_dir_name}/segmentation_cell_stats.csv"), emit: stats
     path ("versions.yml"), emit: versions
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     if (workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1) {
         error("BAYSOR_RUN module does not support Conda. Please use Docker / Singularity / Podman instead.")

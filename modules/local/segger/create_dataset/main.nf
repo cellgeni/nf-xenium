@@ -15,9 +15,6 @@ process SEGGER_CREATE_DATASET {
     tuple val(meta), path("${dataset_out}"), emit: datasetdir
     path ("versions.yml"), emit: versions
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     if (workflow.profile.tokenize(',').intersect(['conda', 'mamba']).size() >= 1) {
         error("SEGGER_CREATE_DATASET module does not support Conda. Please use Docker / Singularity / Podman instead.")
