@@ -12,6 +12,9 @@
 
 # Optional: set any shared Nextflow environment variables here (e.g. NXF_OPTS, NXF_ANSI_LOG).
 
+# nextflow.config loads nf-prov 1.8.0, which needs Nextflow >= 26.10
+export NXF_VER=26.10.7
+
 : "${BUNDLE:?Please set BUNDLE to the original Xenium output bundle}"
 : "${ANALYSIS:?Please set ANALYSIS to the analysis file (h5ad or csv)}"
 : "${OUT_DIR:?Please set OUT_DIR to the desired output directory}"
