@@ -1,12 +1,9 @@
-include { SEGGER_CREATE_TRAIN_PREDICT                         } from '../subworkflows/local/segger_create_train_predict'
-include { NICHECOMPASS                                        } from '../subworkflows/sanger-cellgeni/nichecompass/main'
 include {
   TILED_SEGMENTATION as TILED_SEGMENTATION_CELLPOSE ;
   TILED_SEGMENTATION as TILED_SEGMENTATION_INSTANSEG ;
   TILED_SEGMENTATION as TILED_SEGMENTATION_BAYSOR_RUN
 } from '../subworkflows/sanger-cellgeni/tiled_segmentation/main'
 include { PROSEG_PRESET_PROSEG2BAYSOR                         } from '../subworkflows/local/proseg_subprocess.nf'
-include { TERRA                                               } from '../subworkflows/sanger-cellgeni/terra/main'
 include { SEGGER_PREDICT                                      } from '../subworkflows/sanger-cellgeni/segger_predict/main'
 include { BAYSOR_RUN as BAYSOR_RUN_SEGFREE ; BAYSOR_RUN as BAYSOR_RUN_WITH_PRIOR } from '../modules/local/baysor/run/main'
 
@@ -18,12 +15,7 @@ include { STARDIST                                            } from '../modules
 
 
 // Define workflow input params
-params.bundles_csv                  = null
-
-params.expansion_distance           = 0
 params.coordinate_transform         = []
-params.nuclei                       = []
-params.cells                        = []
 params.transcript_assignment        = []
 params.viz_polygons                 = []
 // "microns" or "pixels"

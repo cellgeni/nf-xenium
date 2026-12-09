@@ -13,7 +13,7 @@ include { SPATIALDATA_XENIUMBUNDLE                } from './modules/local/spatia
 include { SEGTRAQ_QC_BEFORE_RESEG ; SEGTRAQ_QC_AFTER_RESEG ; MULTIQC_BEFORE_RESEG ; MULTIQC_AFTER_RESEG } from './workflows/qc.nf'
 include { MIRRORXENIUM                            } from './modules/local/mirrorxenium/main'
 include { XENIUM_BUNDLE_INPUTS                    } from './workflows/xenium_bundle_inputs.nf'
-include { DOTPY                                   } from './modules/local/dotpy/main.nf'
+include { DOTPY                                   } from './modules/sanger-cellgeni/dotpy/main.nf'
 
 // Entry workflow. The default mode runs the full pipeline; the other modes run a single stage
 // (replaces the former `-entry RUN_*` entry points, which are not supported by the strict syntax).
@@ -39,6 +39,7 @@ workflow {
     def ch_tangram = channel.empty()
     def ch_tangram_integrated = channel.empty()
     def ch_bundle_h5ad = channel.empty()
+    def ch_spatialdata = channel.empty()
     def ch_dotpy = channel.empty()
     def ch_terra = channel.empty()
     def ch_nichecompass = channel.empty()
@@ -58,6 +59,7 @@ workflow {
         ch_tangram = XENIUM_PIPELINE.out.tangram
         ch_tangram_integrated = XENIUM_PIPELINE.out.tangram_integrated
         ch_bundle_h5ad = XENIUM_PIPELINE.out.bundle_h5ad
+        ch_spatialdata = XENIUM_PIPELINE.out.spatialdata
         ch_dotpy = XENIUM_PIPELINE.out.dotpy
         ch_terra = XENIUM_PIPELINE.out.terra
         ch_nichecompass = XENIUM_PIPELINE.out.nichecompass
@@ -110,6 +112,7 @@ workflow {
     tangram             = ch_tangram
     tangram_integrated  = ch_tangram_integrated
     bundle_h5ad         = ch_bundle_h5ad
+    spatialdata         = ch_spatialdata
     dotpy               = ch_dotpy
     terra               = ch_terra
     nichecompass        = ch_nichecompass
@@ -156,6 +159,9 @@ output {
     }
     bundle_h5ad {
         path { meta, f -> f >> "downstream/h5ad/${methodSampleDir(meta)}/" }
+    }
+    spatialdata {
+        path { meta, f -> f >> "downstream/spatialdata/${methodSampleDir(meta)}/" }
     }
     dotpy {
         path { meta, f -> f >> "downstream/dotpy/${methodSampleDir(meta)}/" }
@@ -226,12 +232,14 @@ workflow XENIUM_PIPELINE {
     def ch_tangram_h5ad = channel.empty()
     def ch_dotpy = channel.empty()
     def ch_dotpy_h5ad = channel.empty()
+    def ch_spatialdata = channel.empty()
     def ch_terra = channel.empty()
     def ch_nichecompass = channel.empty()
 
     XENIUM_BUNDLE_INPUTS()
     def ch_bundles = XENIUM_BUNDLE_INPUTS.out.bundles
-    if (params.mirror) {
+    // toBoolean(): a command-line `--mirror false` arrives as the string "false"
+    if (params.mirror.toString().toBoolean()) {
         MIRRORXENIUM(ch_bundles)
         ch_checked_bundles = MIRRORXENIUM.out.mirrored
     }
@@ -572,6 +580,10 @@ workflow XENIUM_PIPELINE {
         def ch_resegmented_bundles_to_h5ad = ch_resegmented_bundles.map { meta, bundle -> tuple(meta, bundle, export_spatialdata) }
         SPATIALDATA_XENIUMBUNDLE(ch_resegmented_bundles_to_h5ad)
         def ch_exported_h5ad = SPATIALDATA_XENIUMBUNDLE.out.h5ad
+        if (export_spatialdata) {
+            // Published only on request; for TERRA and NicheCompass alone the h5ad is an intermediate.
+            ch_spatialdata = SPATIALDATA_XENIUMBUNDLE.out.zarr.mix(ch_exported_h5ad)
+        }
         if (run_terra) {
             log.info("Will run TERRA because --run_terra is true.")
             SPATIAL_TERRA(ch_exported_h5ad)
@@ -621,6 +633,7 @@ workflow XENIUM_PIPELINE {
     tangram             = ch_tangram                                                                                  // channel: [ val(meta), path ]
     tangram_integrated  = ch_tangram_integrated                                                                       // channel: [ val(meta), path ]
     bundle_h5ad         = ch_bundle_h5ad                                                                              // channel: [ val(meta), path(<sample>.h5ad) ]
+    spatialdata         = ch_spatialdata                                                                              // channel: [ val(meta), path(<id>.zarr | <id>.h5ad) ]
     dotpy               = ch_dotpy                                                                                    // channel: [ val(meta), path ]
     terra               = ch_terra                                                                                    // channel: [ val(meta), path ]
     nichecompass        = ch_nichecompass                                                                             // channel: [ val(meta), path ]
@@ -770,7 +783,7 @@ workflow RUN_DOTPY {
 
     main:
     if (!params.manifest) {
-        error("Please provide a samplesheet with --input <samplesheet.csv>")
+        error("Please provide a manifest with --manifest <manifest.csv> (columns: sample, sc_adata, sp_adata)")
     }
 
     ch_input = channel.fromPath(params.manifest, checkIfExists: true)
