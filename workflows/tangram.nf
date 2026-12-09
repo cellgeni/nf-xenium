@@ -30,7 +30,8 @@ workflow TANGRAM_RUN {
   ch_versions = ch_versions.mix(TANGRAM.out.versions.first())
 
   // 4) Integrate — save_format drives output_type per item; 'both' emits two tasks per sample
-  if (!(params.add_imputed_genes || params.add_celltypes)) {
+  // toBoolean(): a command-line `false` arrives as the string "false"
+  if (!(params.add_imputed_genes.toString().toBoolean() || params.add_celltypes.toString().toBoolean())) {
     log.warn("Both --add_imputed_genes=false and --add_celltypes=false. Skipping integrate_analysis.")
   }
   else {

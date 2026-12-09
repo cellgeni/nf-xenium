@@ -21,7 +21,7 @@ export NXF_VER=26.10.7
 
 ## Save output as h5ad with OMERO import
 nextflow run "$(dirname "$0")/../main.nf" \
-    -profile lsf,singularity \
+    -profile sanger,singularity \
     --mode integrate_omero \
     --out_dir "$OUT_DIR" \
     --features "['obsm/tangram_ct_pred']" \
@@ -34,7 +34,7 @@ nextflow run "$(dirname "$0")/../main.nf" \
 
 ## Alternative: save as SpatialData without OMERO import (uncomment to use)
 #nextflow run "$(dirname "$0")/../main.nf" \
-#    -profile lsf,singularity \
+#    -profile sanger,singularity \
 #    --mode integrate_omero \
 #    --out_dir "$OUT_DIR" \
 #    --output_type spatialdata \

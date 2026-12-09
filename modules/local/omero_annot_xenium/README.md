@@ -5,15 +5,15 @@ Assignment part of this module works only for xenium results. Host address, queu
 
 **Important**
 
-You have to set environment variables for you OMERO username and password with:
+The process reads your OMERO username and password from Nextflow secrets. Set them once before running:
 
-`
-export OMERO_USER="username"
-export OMERO_PASS="password"
-`
+```bash
+nextflow secrets set OMERO_USER "username"
+nextflow secrets set OMERO_PASS "password"
+```
+
+In the pipeline this module runs through `--mode integrate_omero` when `--omero_image_id` is set
+(see the main README and `examples/integrate_analysis_omero.sh`).
 
 **TODO:**
- - Merge it with main.nf in the root branch, update correspondingly main nextflow.config file (or use my config file for the process only)
  - Make it work with excel-like input for many samples. Use the same column names as in other processes
-
-

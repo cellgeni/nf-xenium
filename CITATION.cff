@@ -83,7 +83,7 @@ references:
     doi: "10.1038/s41587-020-0439-x"
   - type: software
     title: "nf-core/spatialaxe"
-    abstract: "Source of several local modules and one subworkflow in nf-xenium (see README.md, Acknowledgements)."
+    abstract: "Source of the local Baysor module and the proseg subworkflow in nf-xenium (see README.md, Acknowledgements)."
     authors:
       - family-names: "Kher"
         given-names: "Sameesh"
@@ -195,6 +195,19 @@ references:
     end: 106
     year: 2021
     doi: "10.1038/s41592-020-01018-x"
+  - type: article
+    title: "Cellpose-SAM: superhuman generalization for cellular segmentation"
+    abstract: "Cellpose 4 model (cpsam), the default model of the Cellpose module."
+    authors:
+      - family-names: "Pachitariu"
+        given-names: "Marius"
+      - family-names: "Rariden"
+        given-names: "Michael"
+      - family-names: "Stringer"
+        given-names: "Carsen"
+    journal: "bioRxiv"
+    year: 2025
+    doi: "10.1101/2025.04.28.651001"
   - type: conference-paper
     title: "Cell Detection with Star-Convex Polygons"
     authors:

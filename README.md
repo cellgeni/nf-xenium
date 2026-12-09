@@ -2,8 +2,9 @@
 
 `nf-xenium` is a Nextflow toolbox for Xenium post-processing. The main workflow
 resegments Xenium bundles with one or more methods, imports the segmentation back
-into Xenium Ranger output, and can optionally run QC, SpatialData export, and
-TERRA.
+into Xenium Ranger output, and can optionally run QC (SegTraQ, MultiQC),
+H&E registration (PALOM), cell-type mapping (Tangram, DOTPY), SpatialData
+export, TERRA and NicheCompass.
 
 ## Requirements
 
@@ -12,6 +13,14 @@ TERRA.
 - Access to the input Xenium output bundle paths listed in your manifest or
   passed with `--xenium_bundle`
 - Sanger FARM users: use the `sanger,singularity` profile
+- A GPU for `segger` (segger 1.0 has no CPU mode), and optionally for Cellpose,
+  Tangram and DOTPY (`--cellpose_use_gpu`, `--tangram_use_gpu`,
+  `--dotpy_use_gpu`). GPU jobs go to the Sanger `cub22-inference` queue (DOTPY to
+  `gpu`); set `--gpu_group` to your LSF GPU user group if you have one (see
+  [Common Parameters](#common-parameters))
+
+If your default Nextflow is older than 26.10, prefix the commands below with
+`NXF_VER=26.10.7`, as [lsf.sh](lsf.sh) and the example scripts do.
 
 ## Inputs
 
@@ -153,7 +162,7 @@ nextflow run main.nf \
 | `--xenium_bundle`                | unset                                            | Single Xenium bundle path. Mutually exclusive with `--manifest`.                                                                                                                                          |
 | `--he_image`                     | unset                                            | H&E image for single-bundle PALOM registration. Manifest mode uses the `HE` column instead.                                                                                                               |
 | `--sample_id`                    | bundle basename                                  | Sample/output ID for single-bundle runs. Manifest mode can use `sample_id` or `id` columns.                                                                                                               |
-| `--out_dir`                      | `.`                                              | Root directory for all published outputs (see [Outputs](#outputs)). Defaults to a timestamped directory. |
+| `--out_dir`                      | `./<yyyy-MM-dd_HH-mm-ss>`                        | Root directory for all published outputs (see [Outputs](#outputs)). Defaults to a timestamped directory in the launch directory. |
 | `--segmentation_methods`         | `proseg`                                         | One or more segmentation methods to run.                                                                                                                                                                  |
 | `--nuclei_segmentation_method`   | `none`                                           | Optional nuclei segmentation method: `none`, `cellpose`, or `stardist`.                                                                                                                                   |
 | `--default_transcript_file_name` | `transcripts.parquet`                            | Transcript file inside each Xenium bundle.                                                                                                                                                                |
@@ -167,29 +176,38 @@ nextflow run main.nf \
 | `--run_qc`                       | `false`                                          | Run all QC outputs. Equivalent to `--run_multiqc true` plus `--segtraq_metrics all`, unless SegTraQ is explicitly disabled with `--segtraq_metrics none`.                                                 |
 | `--segtraq_metrics`              | `[]`                                             | SegTraQ metric groups to run before and after resegmentation. Leave empty to skip unless `--run_qc true`; use `all`, `none`, or any of `baseline`, `clustering_stability`, `region_similarity`, `volume`. |
 | `--run_multiqc`                  | `false`                                          | Run MultiQC on input bundles and post-Xenium Ranger bundles.                                                                                                                                              |
-| `--export_spatialdata`           | `false`                                          | Export SpatialData after Xenium Ranger import.                                                                                                                                                            |
+| `--export_spatialdata`           | `false`                                          | Export each resegmented bundle with spatialdata-io as a SpatialData `.zarr` plus an `.h5ad`, published under `downstream/spatialdata/`.                                                                  |
 | `--run_nichecompass`             | `false`                                          | Run NicheCompass on the exported h5ad files. Requires `--cell_type_key`, `--sample_key`, `--counts_key`, and `--spatial_key`.                                                                             |
 | `--xr_import_mode`              | `transcript_assignment`                          | How `proseg`, `segger`, `baysor_segfree` and `baysor_run` are imported into Xenium Ranger. `transcript_assignment`: `--transcript-assignment`/`--viz-polygons`, keeping each tool's own transcript-to-cell assignments; these bundles have no nucleus boundaries, and `--nuclei_segmentation_method` and `--coordinate_transform` are not applied to them. `cells`: their 2D polygons with `--cells` (plus nuclei), as before transcript assignments were added. `both`: one bundle of each per sample and method. The `--cells` bundle keeps the usual id and paths (`bundles/<sample>/<method>`); the transcript-assignment bundle gets a `_ta` suffix (`<sample>_<method>_ta`, `bundles/<sample>/<method>_ta`, and likewise for QC/downstream outputs). `bundles.csv` has an `xr_import` column (`cells` / `transcript_assignment`). Image-based methods always use `--cells`. Replaces the deprecated `--xr_transcript_assignment true\|false`, which is still accepted. |
 | `--xr_viz_polygons`             | `concave_hull`                                   | Outlines Xenium Ranger shows for transcript-assignment imports. Xenium Ranger takes counts only from the assignment CSV, so the tool's own polygons can disagree with them (for proseg, about 25% of a cell's counted transcripts fall outside its polygon). `concave_hull` / `convex_hull` rebuild each outline from the cell's assigned transcripts at their observed positions (buffered by 0.25 µm), so all counted transcripts are inside; outlines may overlap and cell area means the area covered by the cell's transcripts. `segmentation` keeps the tool's polygons. Outlines are simplified by up to 0.125 µm to cut vertices, unless that would leave out one of the cell's transcripts. Tune via `ext.args` of `GEOJSON_TRANSCRIPTHULLS` (`--concave-ratio`, `--buffer`, `--simplify`). |
 | `--units`                        | inferred                                         | Units passed to Xenium Ranger import segmentation. Override only when all imported segmentation files use the same explicit unit.                                                                         |
 | `--run_tangram`                  | `false`                                          | Run Tangram on each resegmented bundle that ends up with a reference h5ad (per-sample or `--ref_h5ad`) right after Xenium Ranger import.                                                                  |
 | `--run_dotpy`                    | `false`                                          | Run DOTPY on each resegmented bundle that ends up with a reference h5ad (per-sample or `--ref_h5ad`) right after Xenium Ranger import.                                                                    |
-| `--ref_h5ad`                     | unset                                            | Default reference scRNA-seq h5ad for Tangram and DOTPY, used by any sample that doesn't set its own `ref_h5ad` in the manifest. See `--save_format`, `--add_imputed_genes`, and `--add_celltypes` to control Tangram's output.                            |
+| `--ref_h5ad`                     | unset                                            | Default reference scRNA-seq h5ad for Tangram and DOTPY, used by any sample that doesn't set its own `ref_h5ad` in the manifest.                                                                           |
+| `--save_format`                  | `h5ad`                                           | Format of the bundle with Tangram results added: `h5ad`, `spatialdata`, or `both`.                                                                                                                        |
+| `--features`                     | unset                                            | Tangram fields to add back into the bundle (`--save_format` output), e.g. `"['obsm/tangram_ct_props']"`. Unset, the integrated output carries no Tangram results.                                         |
+| `--add_imputed_genes`, `--add_celltypes` | `true`                                   | Set both to `false` to skip adding Tangram results back into the bundle. They are not applied separately; `--features` chooses what is added.                                                            |
+| `--tangram_use_gpu`              | `false`                                          | Run Tangram on a GPU (`process_gpu` label, `--device cuda:0`). Otherwise Tangram runs on CPU.                                                                                                            |
+| `--dotpy_use_gpu`                | `true`                                           | Run DOTPY on a GPU queue (`process_gpu` label). With `false` it runs on the `normal` queue. DOTPY falls back to CPU if no GPU is visible.                                                                |
+| `--cellpose_use_gpu`             | `false`                                          | Run Cellpose tiles (cell, nuclei and `baysor_run` prior segmentation) on a GPU queue. Cellpose uses the GPU automatically when one is visible.                                                           |
+| `--cell_type_key`, `--sample_key`, `--counts_key`, `--spatial_key` | unset          | NicheCompass keys in the exported AnnData. Required with `--run_nichecompass true`.                                                                                                                       |
+| `--gpu_group`                    | unset                                            | LSF user group passed as `-G` to GPU jobs (segger, and Cellpose/Tangram/DOTPY when their GPU flag is on). Left out when unset.                                                                            |
+| `--mode`                         | `pipeline`                                       | Which stage to run; see [Additional Modes](#additional-modes).                                                                                                                                            |
 
 ## Additional Modes
 
 `main.nf` has a single entry workflow. By default (`--mode pipeline`) it runs the
 full pipeline; the other modes run one stage on its own:
 
-| `--mode`          | Purpose                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------ |
-| `integrate_omero` | Integrate external analysis files into a Xenium bundle and optionally annotate from OMERO.             |
-| `tangram`         | Run the Tangram workflow.                                                                              |
-| `palom`           | Run PALOM image registration from either `xenium_exp` + `HE` or `id` + `ref_image` + `moving_image`.   |
-| `nichecompass`    | Run NicheCompass from an AnnData manifest.                                                             |
-| `terra`           | Run TERRA from a manifest with `id` and `anndata`. WIP; Sanger FARM `sanger,singularity` only for now. |
-| `segger_predict`  | Run the Segger prediction subworkflow on Xenium bundles.                                               |
-| `dotpy`           | Run DOTPY from a manifest with `sample`, `sc_adata` and `sp_adata`.                                    |
+| `--mode`          | Purpose                                                                                                     | Inputs                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `integrate_omero` | Integrate external analysis files into a Xenium bundle and optionally annotate from OMERO.                  | `--xenium_bundle`, `--analysis_files` (comma-separated), optional `--omero_image_id`, `--output_type h5ad\|spatialdata`. See [examples/integrate_analysis_omero.sh](examples/integrate_analysis_omero.sh). |
+| `tangram`         | Run Tangram on one Xenium bundle.                                                                           | `--bundle`, `--ref_h5ad`. See [examples/tangram.sh](examples/tangram.sh).                                |
+| `palom`           | Run PALOM image registration.                                                                               | `--manifest` with `xenium_exp` + `HE`, or `id` + `ref_image` + `moving_image`.                           |
+| `nichecompass`    | Run NicheCompass on AnnData files.                                                                          | `--manifest` with `id` and `anndatas`, plus the four NicheCompass keys.                                  |
+| `terra`           | Run TERRA on AnnData files. WIP; Sanger FARM `sanger,singularity` only for now.                             | `--manifest` with `id` and `anndata`.                                                                    |
+| `segger_predict`  | Run the segger prediction subworkflow on Xenium bundles, without the Xenium Ranger import.                 | `--manifest` with `xenium_exp`.                                                                          |
+| `dotpy`           | Run DOTPY on paired AnnData files.                                                                          | `--manifest` with `sample`, `sc_adata` and `sp_adata`.                                                   |
 
 Example:
 
@@ -215,7 +233,7 @@ directory in the launch directory:
 ```text
 <out_dir>/
   bundles/<sample>/<method>/        # Xenium Ranger resegmented bundle
-  bundles.csv                       # index: sample, method, nuclei_method, bundle path
+  bundles.csv                       # index: sample, method, xr_import, nuclei_method, bundle
   segmentation/<method>/<sample>/   # polygons (and proseg zarr) from each method
   segmentation/nuclei_<method>/<sample>/
   qc/segtraq/before/<sample>/
@@ -223,7 +241,9 @@ directory in the launch directory:
   qc/multiqc/before/
   qc/multiqc/after/<method>/
   downstream/{tangram,dotpy,terra,nichecompass}/<method>/<sample>/
-  downstream/h5ad/<method>/<sample>/
+  downstream/h5ad/<method>/<sample>/           # bundle h5ad built for Tangram/DOTPY
+  downstream/spatialdata/<method>/<sample>/    # --export_spatialdata: <id>.zarr and <id>.h5ad
+  downstream/integrate/<sample>/               # --mode integrate_omero
   registration/palom/
 ```
 
@@ -289,7 +309,7 @@ to adjust settings for your infrastructure or data. Typical examples include
 CPU, RAM, or GPU allocation, and model-specific hyperparameters such as the cell
 diameter used by Cellpose.
 
-Default CPU and memory values in `configs/modules.config` are chosen from
+Default CPU and memory values in `conf/modules.config` are chosen from
 observed successful runs where LSF reported resource usage in `.command.log`.
 For each module with enough successful examples, the configured first-attempt
 CPU and memory are approximately half of the largest observed successful usage,
@@ -393,7 +413,7 @@ If you use nf-xenium, please cite it and the tools it runs. See
 
 ## Acknowledgements
 
-Some local modules and one subworkflow are copied or adapted from
+One local module and one local subworkflow are adapted from
 [nf-core/spatialaxe](https://github.com/nf-core/spatialaxe)
 ([doi:10.5281/zenodo.20733817](https://doi.org/10.5281/zenodo.20733817)),
 developed by Sameesh Kher, Dongze He, Florian Heyl and the nf-core/spatialaxe
@@ -402,13 +422,6 @@ team. Each file names its upstream source in a header comment.
 | nf-xenium file | nf-core/spatialaxe source |
 | --- | --- |
 | `modules/local/baysor/run/main.nf` | `modules/local/baysor/run/main.nf` |
-| `modules/local/segger/Dockerfile` | `modules/local/segger/Dockerfile` |
-| `modules/local/segger/create_dataset/` (`main.nf`, `meta.yml`) | `modules/local/segger/create_dataset/` |
-| `modules/local/segger/train/` (`main.nf`, `meta.yml`) | `modules/local/segger/train/` |
-| `modules/local/segger/predict/` (`main.nf`, `meta.yml`) | `modules/local/segger/predict/` |
-| `modules/local/segger/togeojson/meta.yml` | `modules/local/segger/predict/meta.yml` |
-| `modules/local/spatialconverter/parquet_to_csv/main.nf` | `modules/local/spatialconverter/parquet_to_csv/main.nf` |
-| `modules/local/spatialconverter/parquet_to_csv/templates/parquet_to_csv.py` | `modules/local/utility/spatialconverter/parquet_to_csv/templates/parquet_to_csv.py` |
 | `subworkflows/local/proseg_subprocess.nf` | `subworkflows/local/proseg_preset_proseg2baysor/main.nf` |
 
 nf-core/spatialaxe is distributed under the MIT License, Copyright (c) The
