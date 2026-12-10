@@ -190,6 +190,7 @@ nextflow run main.nf \
 | `--tangram_use_gpu`              | `false`                                          | Run Tangram on a GPU (`process_gpu` label, `--device cuda:0`). Otherwise Tangram runs on CPU.                                                                                                            |
 | `--dotpy_use_gpu`                | `true`                                           | Run DOTPY on a GPU queue (`process_gpu` label). With `false` it runs on the `normal` queue. DOTPY falls back to CPU if no GPU is visible.                                                                |
 | `--cellpose_use_gpu`             | `false`                                          | Run Cellpose tiles (cell, nuclei and `baysor_run` prior segmentation) on a GPU queue. Cellpose uses the GPU automatically when one is visible.                                                           |
+| `--cellpose_model`               | `null`                                           | Trained Cellpose (v4) model file, e.g. from `cellpose/train`, used for all Cellpose tiles instead of the built-in `cpsam` model.                                                                         |
 | `--cell_type_key`, `--sample_key`, `--counts_key`, `--spatial_key` | unset          | NicheCompass keys in the exported AnnData. Required with `--run_nichecompass true`.                                                                                                                       |
 | `--gpu_group`                    | unset                                            | LSF user group passed as `-G` to GPU jobs (segger, and Cellpose/Tangram/DOTPY when their GPU flag is on). Left out when unset.                                                                            |
 | `--mode`                         | `pipeline`                                       | Which stage to run; see [Additional Modes](#additional-modes).                                                                                                                                            |
@@ -338,15 +339,15 @@ This should let you override the defaults without changing the pipeline logic.
 Please open an issue or contact the maintainers if you need to modify workflow
 or module code to complete a run.
 
-### Why did `PROSEG` run out of memory or time?
+### Why did `PROSEG_PROSEG` run out of memory or time?
 
-`PROSEG` can require high memory and long running time for large Xenium bundles.
+`PROSEG_PROSEG` can require high memory and long running time for large Xenium bundles.
 If it is killed or times out, increase memory and also request a longer-running
 queue in your run config:
 
 ```groovy
 process {
-    withName: PROSEG {
+    withName: PROSEG_PROSEG {
         memory = { 120.GB * (2 ** (task.attempt - 1)) }
         time = 2.d
         queue = 'long'
@@ -399,7 +400,7 @@ Run module and subworkflow tests with `nf-test` from the relevant test path, for
 example:
 
 ```bash
-nf-test test modules/nf-core/proseg/proseg/tests/main.nf.test
+nf-test test modules/sanger-cellgeni/proseg/proseg/tests/main.nf.test
 ```
 
 The repository contains local modules under `modules/local`, Sanger CellGenI
@@ -413,7 +414,8 @@ If you use nf-xenium, please cite it and the tools it runs. See
 
 ## Acknowledgements
 
-One local module and one local subworkflow are adapted from
+One local module, and one subworkflow installed from
+[cellgeni/nf-modules](https://github.com/cellgeni/nf-modules), are adapted from
 [nf-core/spatialaxe](https://github.com/nf-core/spatialaxe)
 ([doi:10.5281/zenodo.20733817](https://doi.org/10.5281/zenodo.20733817)),
 developed by Sameesh Kher, Dongze He, Florian Heyl and the nf-core/spatialaxe
@@ -422,7 +424,7 @@ team. Each file names its upstream source in a header comment.
 | nf-xenium file | nf-core/spatialaxe source |
 | --- | --- |
 | `modules/local/baysor/run/main.nf` | `modules/local/baysor/run/main.nf` |
-| `subworkflows/local/proseg_subprocess.nf` | `subworkflows/local/proseg_preset_proseg2baysor/main.nf` |
+| `subworkflows/sanger-cellgeni/proseg_proseg2baysor/main.nf` | `subworkflows/local/proseg_preset_proseg2baysor/main.nf` |
 
 nf-core/spatialaxe is distributed under the MIT License, Copyright (c) The
 nf-core/spatialaxe team. Its license text is the same as this repository's

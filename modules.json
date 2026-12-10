@@ -5,20 +5,20 @@
     "https://github.com/cellgeni/nf-modules.git": {
       "modules": {
         "sanger-cellgeni": {
+          "cellpose/predict": {
+            "branch": "main",
+            "git_sha": "4e447be9e086566ee82b1f38f6d6bb0a0f74b2bc",
+            "installed_by": ["tiled_segmentation"]
+          },
           "dotpy": {
             "branch": "main",
             "git_sha": "34e1e9689dc0cc38ebb3918e44cffd81330acaa7",
             "installed_by": ["modules"]
           },
-          "imaging/cellpose": {
+          "geojson/featurecollection": {
             "branch": "main",
-            "git_sha": "64d12ab79e3d0b550836281ab5205fda48be6594",
-            "installed_by": ["tiled_segmentation"]
-          },
-          "imaging/deepcell": {
-            "branch": "main",
-            "git_sha": "64d12ab79e3d0b550836281ab5205fda48be6594",
-            "installed_by": ["tiled_segmentation"]
+            "git_sha": "a44d1e07cf6f05cb6222fa596845d526b427bda5",
+            "installed_by": ["proseg_proseg2baysor"]
           },
           "imaging/generatetiles": {
             "branch": "main",
@@ -27,7 +27,7 @@
           },
           "imaging/instanseg": {
             "branch": "main",
-            "git_sha": "64d12ab79e3d0b550836281ab5205fda48be6594",
+            "git_sha": "c585a647dc167350ca9efa0cee1098d7905ad716",
             "installed_by": ["tiled_segmentation"]
           },
           "imaging/mergeoutlines": {
@@ -37,7 +37,7 @@
           },
           "imaging/stardist": {
             "branch": "main",
-            "git_sha": "64d12ab79e3d0b550836281ab5205fda48be6594",
+            "git_sha": "c585a647dc167350ca9efa0cee1098d7905ad716",
             "installed_by": ["tiled_segmentation"]
           },
           "nichecompass/preprocess": {
@@ -49,6 +49,16 @@
             "branch": "main",
             "git_sha": "013a2dc9aef16708a232faa343483490b9bc704d",
             "installed_by": ["nichecompass"]
+          },
+          "proseg/proseg": {
+            "branch": "main",
+            "git_sha": "bb97f87d9360f16345ec6a1b488297c3a288aa32",
+            "installed_by": ["proseg_proseg2baysor"]
+          },
+          "proseg/prosegtobaysor": {
+            "branch": "main",
+            "git_sha": "bb97f87d9360f16345ec6a1b488297c3a288aa32",
+            "installed_by": ["proseg_proseg2baysor"]
           },
           "rasterio/rasterize": {
             "branch": "main",
@@ -126,6 +136,11 @@
             "git_sha": "9bdf3874cc950808fe15055b108f52fa8bccf00a",
             "installed_by": ["subworkflows"]
           },
+          "proseg_proseg2baysor": {
+            "branch": "main",
+            "git_sha": "969f409a182b82d714b6d566aa64d951c58f89c4",
+            "installed_by": ["subworkflows"]
+          },
           "segger_predict": {
             "branch": "main",
             "git_sha": "ba52fab1d652c01a6417b8ecaf6488c33e21da1c",
@@ -143,7 +158,7 @@
           },
           "tiled_segmentation": {
             "branch": "main",
-            "git_sha": "9bdf3874cc950808fe15055b108f52fa8bccf00a",
+            "git_sha": "4e447be9e086566ee82b1f38f6d6bb0a0f74b2bc",
             "installed_by": ["subworkflows"]
           }
         }
@@ -157,18 +172,6 @@
             "git_sha": "008f9d3e61209bf995edac3ba531f54e269e1215",
             "installed_by": ["modules"],
             "patch": "modules/nf-core/multiqc/multiqc.diff"
-          },
-          "proseg/proseg": {
-            "branch": "master",
-            "git_sha": "e753770db613ce014b3c4bc94f6cba443427b726",
-            "installed_by": ["modules"],
-            "patch": "modules/nf-core/proseg/proseg/proseg-proseg.diff"
-          },
-          "proseg/proseg_to_baysor": {
-            "branch": "master",
-            "git_sha": "e753770db613ce014b3c4bc94f6cba443427b726",
-            "installed_by": ["modules"],
-            "patch": "modules/nf-core/proseg/proseg_to_baysor/proseg-proseg_to_baysor.diff"
           },
           "xeniumranger/import-segmentation": {
             "branch": "master",
