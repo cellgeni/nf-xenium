@@ -3,7 +3,7 @@ include {
   TILED_SEGMENTATION as TILED_SEGMENTATION_INSTANSEG ;
   TILED_SEGMENTATION as TILED_SEGMENTATION_BAYSOR_RUN
 } from '../subworkflows/sanger-cellgeni/tiled_segmentation/main'
-include { PROSEG_PRESET_PROSEG2BAYSOR                         } from '../subworkflows/local/proseg_subprocess.nf'
+include { PROSEG_PROSEG2BAYSOR                                } from '../subworkflows/sanger-cellgeni/proseg_proseg2baysor/main'
 include { SEGGER_PREDICT                                      } from '../subworkflows/sanger-cellgeni/segger_predict/main'
 include { BAYSOR_RUN as BAYSOR_RUN_SEGFREE ; BAYSOR_RUN as BAYSOR_RUN_WITH_PRIOR } from '../modules/local/baysor/run/main'
 
@@ -27,8 +27,6 @@ params.units                        = params.containsKey('units') && params.unit
 params.baysor_prior_method          = "cellpose"
 params.baysor_config                = []
 params.baysor_scale                 = 30
-// Tiled-segmentation params
-params.cell_diameters               = [30]
 params.out_dir                      = null
 params.export_spatialdata           = false
 
@@ -80,12 +78,15 @@ workflow RESEGMENTATION {
 
   if ("proseg" in selected_method_set) {
     def ch_proseg_bundles = ch_method_bundles.filter { meta, _bundle -> meta.segmentation_method == "proseg" }
-    def ch_proseg_transcripts = ch_method_transcripts.filter { meta, _transcripts -> meta.segmentation_method == "proseg" }
-    PROSEG_PRESET_PROSEG2BAYSOR(ch_proseg_bundles, ch_proseg_transcripts)
-    ch_proseg_result = PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons
-    ch_proseg_sd_zarr = PROSEG_PRESET_PROSEG2BAYSOR.out.proseg_sd_zarr
+    // One record per sample; no prior segmentation, so proseg starts from Xenium's own cells.
+    def ch_proseg_samples = ch_method_transcripts
+      .filter { meta, _transcripts -> meta.segmentation_method == "proseg" }
+      .map { meta, transcripts -> record(meta: meta, transcripts: transcripts) }
+    PROSEG_PROSEG2BAYSOR(ch_proseg_bundles, ch_proseg_samples)
+    ch_proseg_result = PROSEG_PROSEG2BAYSOR.out.xr_polygons
+    ch_proseg_sd_zarr = PROSEG_PROSEG2BAYSOR.out.proseg_sd_zarr
     ch_transcript_assignment = ch_transcript_assignment.mix(
-      PROSEG_PRESET_PROSEG2BAYSOR.out.xr_metadata.join(PROSEG_PRESET_PROSEG2BAYSOR.out.xr_polygons, by: 0)
+      PROSEG_PROSEG2BAYSOR.out.xr_metadata.join(PROSEG_PROSEG2BAYSOR.out.xr_polygons, by: 0)
     )
   }
 
