@@ -27,6 +27,10 @@ coordinate system (morphology image pixels) by a Scale(1 / pixel_size) from expe
                            its order, so tables from different samples and methods line up.
 The table is also written as --output-h5ad, with the cell centroids (microns) in obsm["spatial"].
 
+The store is zarr v3. Images are stored in --shard-size x --shard-size shards of --chunk-size x
+--chunk-size chunks, one channel per chunk. The metadata of the store and of each element is
+consolidated, so each element can also be opened as a zarr root of its own.
+
 --output-qc-dir writes the new segmentation's results under Xenium Ranger's file names, for MultiQC's
 Xenium module (and the xenium_extra plugin), which finds its inputs by file name:
   metrics_summary.csv      the bundle's, with the metrics that depend on the cells recomputed and those
@@ -38,12 +42,16 @@ transcripts.parquet is left out: its plots do not depend on the segmentation and
 before-resegmentation report.
 """
 import argparse
+import contextlib
+import functools
 import json
 import logging
+import os
 import sys
+import warnings
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 UNASSIGNED = "UNASSIGNED"
 SHAPES_KEY = "cell_boundaries"
 POINTS_KEY = "transcripts"
@@ -77,7 +85,17 @@ def parse_args(argv=None):
                    help="Transcripts per batch for point-in-polygon assignment (default 5,000,000)")
     p.add_argument("--no-images", action="store_true", help="Do not add the morphology focus image")
     p.add_argument("--tmp-dir", default=".", help="Where the intermediate assigned-transcripts parquet goes")
-    return p.parse_args(argv)
+    p.add_argument("--shard-size", type=int, default=8192,
+                   help="Image shard size in pixels (y and x; default 8192). 0 writes the images unsharded, "
+                        "in --chunk-size chunks.")
+    p.add_argument("--chunk-size", type=int, default=1024,
+                   help="Image chunk size in pixels (y and x; default 1024). Must divide --shard-size.")
+    args = p.parse_args(argv)
+    if args.chunk_size <= 0:
+        p.error("--chunk-size must be positive")
+    if args.shard_size > 0 and args.shard_size % args.chunk_size:
+        p.error(f"--shard-size ({args.shard_size}) must be a multiple of --chunk-size ({args.chunk_size})")
+    return args
 
 
 # ----------------------------------------------------------------------------------------------- cells
@@ -479,6 +497,81 @@ def write_qc_dir(qc_dir, bundle, table, n_high_quality, method):
     LOGGER.info("wrote MultiQC files to %s", qc_dir)
 
 
+@contextlib.contextmanager
+def chunked_image_writes(shard_size, chunk_size):
+    """Make SpatialData.write() store images in chunk_size chunks, grouped into shard_size shards (zarr v3).
+
+    spatialdata has no option for this, so its write_image is wrapped while the write runs to pass
+    `storage_options` on to ome-zarr, which rechunks the dask array to the shard (or chunk) shape so each
+    dask task writes whole shards. Images are (c, y, x), with one channel per chunk.
+
+    This relies on spatialdata internals (SpatialData._write_element importing write_image from
+    spatialdata._io at call time), as PaSTa's to_spatialdata.py does; checked with spatialdata 0.8.0 and
+    0.9.0. Recheck after upgrading spatialdata.
+    """
+    import spatialdata._io as sdio
+
+    options = {"chunks": (1, chunk_size, chunk_size)}
+    if shard_size > 0:
+        options["shards"] = (1, shard_size, shard_size)
+    original = sdio.write_image
+
+    @functools.wraps(original)
+    def write_image(*args, storage_options=None, **kwargs):
+        return original(*args, storage_options=storage_options or dict(options), **kwargs)
+
+    sdio.write_image = write_image
+    try:
+        yield
+    finally:
+        sdio.write_image = original
+
+
+def check_zarr_v3(store_path):
+    """Fail if any group or array of the store was written as zarr v2."""
+    v2_files = [os.path.join(dirpath, name)
+                for dirpath, _, filenames in os.walk(store_path)
+                for name in filenames if name in (".zgroup", ".zarray", ".zattrs", ".zmetadata")]
+    if v2_files:
+        sys.exit(f"{store_path}: {len(v2_files)} zarr v2 metadata file(s) written, e.g. {v2_files[:3]}")
+
+
+def consolidate_zarr_metadata(store_path):
+    """Consolidate the metadata of every element of a written SpatialData store, and of the store itself.
+
+    Each element (images/morphology_focus, tables/table, ...) is a zarr group that tools such as viewers
+    open as a zarr root of its own, so each gets its own consolidated metadata (in its zarr.json, for zarr
+    v3). The store root is consolidated last so that it covers the updated element metadata.
+    """
+    import zarr
+
+    with warnings.catch_warnings():
+        # zarr warns that the points/shapes parquet files are not zarr nodes, and that v3 consolidated
+        # metadata is not in the spec: both expected here.
+        warnings.filterwarnings("ignore", message=".*parquet.*")
+        warnings.filterwarnings("ignore", message="Consolidated metadata is currently")
+        root = zarr.open_group(store_path, mode="r", use_consolidated=False)
+        for element_type, type_group in root.groups():
+            for element_name, _ in type_group.groups():
+                element_path = os.path.join(store_path, element_type, element_name)
+                LOGGER.info("consolidating zarr metadata of %s", element_path)
+                zarr.consolidate_metadata(element_path)
+        LOGGER.info("consolidating zarr metadata of %s", store_path)
+        zarr.consolidate_metadata(store_path)
+
+
+def write_sdata(sdata, path, shard_size, chunk_size):
+    """Write sdata as a zarr v3 store with chunked (and sharded) images and consolidated metadata."""
+    import zarr
+
+    if int(zarr.__version__.split(".")[0]) < 3:
+        sys.exit(f"zarr {zarr.__version__} is installed; writing zarr v3 with sharding needs zarr >= 3")
+    with chunked_image_writes(shard_size, chunk_size):
+        sdata.write(path, overwrite=True)
+    check_zarr_v3(path)
+    consolidate_zarr_metadata(path)
+
+
 def read_images(bundle):
     import spatialdata_io as sdio
 
@@ -560,7 +653,7 @@ def main(argv=None):
     sdata = sd.SpatialData(images=images, shapes={SHAPES_KEY: shapes}, points={POINTS_KEY: points},
                            tables={TABLE_KEY: table})
     LOGGER.info("writing %s", args.output_zarr)
-    sdata.write(args.output_zarr, overwrite=True)
+    write_sdata(sdata, args.output_zarr, args.shard_size, args.chunk_size)
     LOGGER.info("writing %s", args.output_h5ad)
     table.write_h5ad(args.output_h5ad)
     if args.output_qc_dir:

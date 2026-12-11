@@ -164,9 +164,12 @@ SpatialData object read from a Xenium bundle also works on it:
 | `tables/table`            | Cells x the bundle's Gene Expression features (`cell_feature_matrix.h5`), counting assigned transcripts with `qv >= 20` like Xenium Ranger. `obs` has `transcript_counts`, `control_counts`, `cell_area` (µm²), centroids and `segmentation_method`, and `obsm["spatial"]` has the centroids. |
 
 Shapes and points map to the `global` coordinate system (image pixels) by
-`1 / pixel_size`, as in spatialdata-io. Tune the import with `ext.args` of
-`SPATIALDATA_FROMSEGMENTATION`: `--min-qv` (`0` counts every transcript),
-`--batch-size`, and `--no-images`.
+`1 / pixel_size`, as in spatialdata-io. The store is zarr v3: images are written in
+1024 x 1024 px chunks (one channel per chunk) grouped into 8192 x 8192 px shards,
+and the metadata of the store and of each element is consolidated. Tune the import
+with `ext.args` of `SPATIALDATA_FROMSEGMENTATION`: `--min-qv` (`0` counts every
+transcript), `--batch-size`, `--no-images`, `--chunk-size` and `--shard-size`
+(`0` writes the images unsharded).
 
 Steps that read Xenium Ranger bundles change in this mode:
 

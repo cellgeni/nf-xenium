@@ -48,7 +48,7 @@ output:
             description: Groovy Map containing sample information.
         - "*.zarr":
             type: directory
-            description: SpatialData zarr store.
+            description: SpatialData zarr v3 store (sharded images, consolidated metadata per element and at the root).
             pattern: "*.zarr"
   - h5ad:
       - - meta:
