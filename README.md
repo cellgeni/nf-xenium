@@ -158,23 +158,35 @@ SpatialData object read from a Xenium bundle also works on it:
 
 | Element                   | Content                                                                                                                                              |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `images/morphology_focus` | The bundle's morphology focus image.                                                                                                                 |
-| `shapes/cell_boundaries`  | The cell polygons, indexed by `cell_id`, in microns.                                                                                                 |
-| `points/transcripts`      | All transcripts. `cell_id` is the new assignment (`UNASSIGNED` if none) and `xenium_cell_id` is the bundle's original one.                         |
-| `tables/table`            | Cells x the bundle's Gene Expression features (`cell_feature_matrix.h5`), counting assigned transcripts with `qv >= 20` like Xenium Ranger. `obs` has `transcript_counts`, `control_counts`, `cell_area` (µm²), centroids and `segmentation_method`, and `obsm["spatial"]` has the centroids. |
+| `images/morphology_focus`   | The bundle's morphology focus image, with all its channels (DAPI only, or the 4 channels of the multimodal segmentation kit). Also `morphology_mip` (Xenium Onboard Analysis v1 bundles) and the aligned `he_image`/`if_image`, when the bundle has them. |
+| `shapes/cell_boundaries`    | The cell polygons, in microns, indexed by `cell_id`. `original_cell_id` is the segmentation tool's own id. |
+| `shapes/nucleus_boundaries` | The nucleus polygons, in microns, indexed by `nucleus_id`. `cell_id` is the cell each nucleus overlaps most (`0` if none), and `original_nucleus_id` the id in the nuclei file (for the bundle's nuclei, the Xenium cell id). |
+| `points/transcripts`        | All transcripts. `cell_id` and `nucleus_id` are the new assignments (`0` if none), `original_cell_id` is the tool's own cell id (`UNASSIGNED` if none) and `xenium_cell_id` is the bundle's original cell. |
+| `tables/table`              | Cells x the bundle's Gene Expression features (`cell_feature_matrix.h5`), counting assigned transcripts with `qv >= 20` like Xenium Ranger. `obs` has the columns of Xenium Ranger's `cells.parquet` (`transcript_counts`, control counts by category, `total_counts`, `cell_area` and `nucleus_area` in µm², `nucleus_count`, centroids, `segmentation_method`), and `obsm["spatial"]` has the centroids. Written as the `.h5ad` too. |
+| `tables/nucleus_table`      | The same for the nuclei (same genes), annotating `nucleus_boundaries` (instance key `nucleus_id`); `obs["cell_id"]` links each nucleus to its cell. |
+
+`cell_id` and `nucleus_id` are integers 1…n, as napari-spatialdata needs to link the tables
+to the shapes, and `0` means none, like a label image's background. They are also the `.h5ad`'s
+`obs_names`.
+
+The nuclei are a segmentation of their own, so every object has them, transcript-assignment
+imports included (Xenium Ranger cannot add nuclei to those): the `--nuclei_segmentation_method`
+polygons, or, when that is `none`, the bundle's own nuclei (as in Xenium Ranger's `--cells`
+import). Each transcript goes to the nucleus polygon that contains it. There are no label
+images: cells and nuclei are there as shapes.
 
 Shapes and points map to the `global` coordinate system (image pixels) by
 `1 / pixel_size`, as in spatialdata-io. The store is zarr v3: images are written in
 1024 x 1024 px chunks (one channel per chunk) grouped into 8192 x 8192 px shards,
 and the metadata of the store and of each element is consolidated. Tune the import
 with `ext.args` of `SPATIALDATA_FROMSEGMENTATION`: `--min-qv` (`0` counts every
-transcript), `--batch-size`, `--no-images`, `--chunk-size` and `--shard-size`
+transcript), `--batch-size`, `--no-images`, `--no-nuclei`, `--chunk-size` and `--shard-size`
 (`0` writes the images unsharded).
 
 Steps that read Xenium Ranger bundles change in this mode:
 
 - SegTraQ after resegmentation reads the `.zarr`. The `similarity_nucleus_cytoplasm` metric
-  is left out, because the object has no nuclei.
+  is left out, as for Xenium Ranger imports (`--nucleus_shapes_key None`).
 - MultiQC after resegmentation reads a small folder that `SPATIALDATA_FROMSEGMENTATION` writes
   with Xenium Ranger's file names: `metrics_summary.csv`, `experiment.xenium`, `cells.parquet`
   and `cell_feature_matrix.h5`. In `metrics_summary.csv`, the cell count, empty-cell fraction,
@@ -187,8 +199,6 @@ Steps that read Xenium Ranger bundles change in this mode:
 - Tangram and DOTPY run on the table `.h5ad`. Tangram's `integrate_analysis`
   step is skipped, because it writes into a Xenium bundle. The Tangram cell types
   are in `spatial_with_tangram_celltypes.h5ad`.
-- `--nuclei_segmentation_method` still runs, and its polygons are published, but
-  they are not added to the SpatialData object.
 - `--coordinate_transform` is not applied.
 
 Supported `--segmentation_methods` values:

@@ -7,8 +7,9 @@ process SPATIALDATA_FROMSEGMENTATION {
 
     input:
     // cells: polygons in microns. assignments: transcript assignment CSV (transcript_id, cell, is_noise), or []
-    // to assign transcripts to the polygons that contain them.
-    tuple val(meta), path(bundle), path(cells), path(assignments)
+    // to assign transcripts to the polygons that contain them. nuclei: nucleus polygons (GeoJSON, in
+    // nuclei_units: microns or pixels), or [] for the bundle's own nuclei.
+    tuple val(meta), path(bundle), path(cells), path(assignments), path(nuclei, stageAs: "nuclei/*"), val(nuclei_units)
 
     output:
     tuple val(meta), path("${prefix}.zarr"), emit: zarr
@@ -23,6 +24,7 @@ process SPATIALDATA_FROMSEGMENTATION {
     prefix = task.ext.prefix ?: meta.id
     def assignments_arg = assignments ? "--assignments \"${assignments}\"" : ""
     def method_arg = meta.segmentation_method ? "--segmentation-method \"${meta.segmentation_method}\"" : ""
+    def nuclei_arg = nuclei ? "--nuclei \"${nuclei}\" --nuclei-units ${nuclei_units ?: 'microns'}" : ""
     """
     export NUMBA_CACHE_DIR=\$PWD/.numba_cache
     export MPLCONFIGDIR=\$PWD/.mpl_cache
@@ -30,6 +32,7 @@ process SPATIALDATA_FROMSEGMENTATION {
         --bundle "${bundle}" \\
         --cells "${cells}" \\
         ${assignments_arg} \\
+        ${nuclei_arg} \\
         --sample-id "${meta.sample_id ?: meta.id}" \\
         ${method_arg} \\
         --output-zarr "${prefix}.zarr" \\

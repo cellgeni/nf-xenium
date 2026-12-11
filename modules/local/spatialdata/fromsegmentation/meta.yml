@@ -41,6 +41,15 @@ input:
           Optional transcript assignment CSV with transcript_id, cell and is_noise columns (proseg-to-baysor,
           Baysor segmentation.csv, segger xenium_transcript_assignment.csv). Pass [] to assign by polygon.
         pattern: "*.csv"
+    - nuclei:
+        type: file
+        description: |
+          Optional nucleus polygons (GeoJSON), added as shapes/nucleus_boundaries with their own
+          tables/nucleus_table. Pass [] to use the bundle's own nuclei (nucleus_boundaries.parquet).
+        pattern: "*.{geojson,json}"
+    - nuclei_units:
+        type: string
+        description: Units of the nuclei GeoJSON, "microns" or "pixels" (morphology-image pixels).
 output:
   - zarr:
       - - meta:

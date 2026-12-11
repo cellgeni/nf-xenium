@@ -356,9 +356,7 @@ workflow XENIUM_PIPELINE {
         if (xr_transcript_assignment_methods) {
             log.info("Building SpatialData for ${xr_transcript_assignment_methods.join(', ')} from their transcript assignments${xr_ta_suffix ? " (suffixed '${xr_ta_suffix}')" : ""}.")
         }
-        if (run_nuclei_resegmentation) {
-            log.warn("--nuclei_segmentation_method ${nuclei_segmentation_method} still runs and its polygons are published, but they are not added to the SpatialData objects (--import_method spatialdata).")
-        }
+        log.info("SpatialData nuclei (nucleus_boundaries and nucleus_table, in every import): ${run_nuclei_resegmentation ? "--nuclei_segmentation_method ${nuclei_segmentation_method}" : "each bundle's own nuclei"}.")
         if (params.coordinate_transform) {
             log.warn("--coordinate_transform is not applied with --import_method spatialdata: polygons must already be in the transcripts' space (microns, or morphology-image pixels for cellpose/stardist/instanseg).")
         }
@@ -493,7 +491,20 @@ workflow XENIUM_PIPELINE {
                 )
             }
 
-        SPATIALDATA_FROMSEGMENTATION(ch_sd_cells_microns.mix(ch_sd_transcript_assignment))
+        // Nuclei are a segmentation of their own (their own shapes and table), so every import gets them, transcript
+        // assignments included: --nuclei_segmentation_method's polygons, or else (passing []) the bundle's nuclei.
+        def ch_sd_inputs = ch_sd_cells_microns.mix(ch_sd_transcript_assignment)
+        if (run_nuclei_resegmentation) {
+            def nuclei_units = nuclei_segmentation_method in pixel_based_nuclei_segmentation_methods ? "pixels" : "microns"
+            ch_sd_inputs = ch_sd_inputs
+                .map { meta, bundle, cells, assignments -> tuple(meta.sample_id ?: meta.id, meta, bundle, cells, assignments) }
+                .combine(ch_nuclei_segmentation, by: 0)
+                .map { _sample_id, meta, bundle, cells, assignments, nuclei -> tuple(meta, bundle, cells, assignments, nuclei, nuclei_units) }
+        }
+        else {
+            ch_sd_inputs = ch_sd_inputs.map { meta, bundle, cells, assignments -> tuple(meta, bundle, cells, assignments, [], "microns") }
+        }
+        SPATIALDATA_FROMSEGMENTATION(ch_sd_inputs)
         ch_spatialdata = SPATIALDATA_FROMSEGMENTATION.out.zarr.join(SPATIALDATA_FROMSEGMENTATION.out.h5ad, by: 0)
         ch_spatialdata_qc = SPATIALDATA_FROMSEGMENTATION.out.qc
     }
