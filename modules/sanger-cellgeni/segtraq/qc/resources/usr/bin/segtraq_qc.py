@@ -78,7 +78,7 @@ def parse_args():
     parser.add_argument("--n_pcs", type=int, default=50)
     parser.add_argument("--n_neighbors", type=int, default=15)
     parser.add_argument("--z_quantile", type=float, default=0.30)
-    parser.add_argument("--version", action="version", version="segtraq_qc.py 0.1.0")
+    parser.add_argument("--version", action="version", version="segtraq_qc.py 0.2.0")
     return parser.parse_args()
 
 

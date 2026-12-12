@@ -72,9 +72,8 @@
           },
           "segtraq/qc": {
             "branch": "main",
-            "git_sha": "34e1e9689dc0cc38ebb3918e44cffd81330acaa7",
-            "installed_by": ["segtraq_qc"],
-            "patch": "modules/sanger-cellgeni/segtraq/qc/segtraq-qc.diff"
+            "git_sha": "2e10b76c6b7e903472898c2c95dc552b575e9a25",
+            "installed_by": ["segtraq_qc"]
           },
           "spatial/concath5ads": {
             "branch": "main",
